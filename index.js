@@ -10,8 +10,8 @@ const { startYouTube } = require('./handlers/youtube');
 
 let chatHistory = [];
 let isStarted = false;
-let tiktokConn = null;
-let youtube = null;
+let tiktokHandler = null;
+let youtubeHandler = null;
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
