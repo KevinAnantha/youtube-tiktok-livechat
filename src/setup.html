@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Setup Live Chat</title>
+    <style>
+        :root {
+            --bg: #e4e0d5;          /* abu batu hangat */
+            --card: #f3f0e8;        /* abu terang */
+            --ink: #2b302c;         /* arang kehijauan untuk teks & garis */
+            --muted: #6e746d;
+            --teal: #bcd7ce;        /* TikTok */
+            --sand: #dccfa4;        /* YouTube */
+            --amber: #e0a553;       /* tombol */
+            --forest: #6b9a78;      /* toggle aktif */
+            --off: #d6d2c6;         /* kondisi nonaktif */
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+            color: var(--ink);
+            background-color: var(--bg);
+            /* pola titik halus */
+            background-image: radial-gradient(rgba(43, 48, 44, 0.12) 1px, transparent 1px);
+            background-size: 18px 18px;
+        }
+
+        .card {
+            width: 100%;
+            max-width: 430px;
+            background: var(--card);
+            border: 2px solid var(--ink);
+            border-radius: 20px;
+            padding: 28px 26px 26px;
+            box-shadow: 6px 6px 0 var(--ink);
+        }
+
+        h1 {
+            margin: 0 0 6px;
+            font-family: Georgia, "Times New Roman", serif;
+            font-size: 1.7rem;
+            font-weight: 700;
+        }
+
+        .subtitle {
+            margin: 0 0 22px;
+            color: var(--muted);
+            font-size: 0.92rem;
+            line-height: 1.55;
+        }
+
+        /* ---------- kotak platform ---------- */
+        .platform {
+            border: 2px solid var(--ink);
+            border-radius: 14px;
+            padding: 14px 16px;
+            margin-bottom: 16px;
+            transition: background 0.2s;
+        }
+
+        .platform.tiktok  { background: var(--teal); }
+        .platform.youtube { background: var(--sand); }
+        .platform.off     { background: var(--off); }
+
+        .platform-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 12px;
+        }
+
+        .platform-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 700;
+            font-size: 1.02rem;
+        }
+
+        .badge {
+            width: 26px;
+            height: 26px;
+            display: grid;
+            place-items: center;
+            font-size: 0.8rem;
+            font-weight: 700;
+            background: var(--card);
+            border: 2px solid var(--ink);
+            border-radius: 8px;
+        }
+
+        .platform input[type="text"] {
+            width: 100%;
+            padding: 10px 12px;
+            font-size: 0.95rem;
+            font-family: inherit;
+            color: var(--ink);
+            background: var(--card);
+            border: 2px solid var(--ink);
+            border-radius: 10px;
+            outline: none;
+            transition: box-shadow 0.15s;
+        }
+
+        .platform input[type="text"]::placeholder { color: #a2a79f; }
+        .platform input[type="text"]:focus { box-shadow: 3px 3px 0 var(--ink); }
+        .platform input[type="text"]:disabled {
+            background: transparent;
+            border-style: dashed;
+            color: var(--muted);
+            cursor: not-allowed;
+        }
+
+        .hint {
+            display: block;
+            margin-top: 8px;
+            font-size: 0.78rem;
+            color: var(--ink);
+            opacity: 0.7;
+        }
+
+        /* ---------- toggle switch ---------- */
+        /* track 52x28 (border 2px) -> area dalam 48x24
+           knob 20px: sisa 2px di semua sisi, jarak geser = 48 - 2 - 2 - 20 = 24px */
+        .switch {
+            position: relative;
+            display: block;
+            width: 52px;
+            height: 28px;
+            flex-shrink: 0;
+        }
+
+        .switch input {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            opacity: 0;
+            cursor: pointer;
+            z-index: 1;
+        }
+
+        .slider {
+            position: absolute;
+            inset: 0;
+            background: var(--off);
+            border: 2px solid var(--ink);
+            border-radius: 999px;
+            transition: background 0.2s;
+        }
+
+        .slider::before {
+            content: "";
+            position: absolute;
+            top: 50%;
+            left: 2px;
+            width: 20px;
+            height: 20px;
+            background: var(--card);
+            border: 2px solid var(--ink);
+            border-radius: 50%;
+            transform: translate(0, -50%);
+            transition: transform 0.2s;
+        }
+
+        .switch input:checked + .slider { background: var(--forest); }
+        .switch input:checked + .slider::before { transform: translate(24px, -50%); }
+        .switch input:focus-visible + .slider { outline: 2px dashed var(--ink); outline-offset: 3px; }
+
+        /* ---------- tombol ---------- */
+        button {
+            width: 100%;
+            margin-top: 6px;
+            padding: 13px;
+            font-family: inherit;
+            font-size: 1rem;
+            font-weight: 700;
+            color: var(--ink);
+            background: var(--amber);
+            border: 2px solid var(--ink);
+            border-radius: 12px;
+            box-shadow: 4px 4px 0 var(--ink);
+            cursor: pointer;
+            transition: transform 0.1s, box-shadow 0.1s;
+        }
+
+        button:hover:not(:disabled) {
+            transform: translate(-1px, -1px);
+            box-shadow: 5px 5px 0 var(--ink);
+        }
+
+        button:active:not(:disabled) {
+            transform: translate(3px, 3px);
+            box-shadow: 1px 1px 0 var(--ink);
+        }
+
+        button:disabled {
+            background: var(--off);
+            color: var(--muted);
+            box-shadow: none;
+            cursor: not-allowed;
+        }
+
+        .warning {
+            display: none;
+            margin: 12px 0 0;
+            text-align: center;
+            font-size: 0.84rem;
+            color: #a8452f;
+        }
+        .warning.show { display: block; }
+    </style>
+</head>
+<body>
+    <main class="card">
+        <h1>Setup Live Chat</h1>
+        <p class="subtitle">Pilih platform yang ingin dipantau, lalu isi ID-nya. Matikan toggle untuk melewati platform tertentu.</p>
+
+        <form action="/setup" method="POST" id="setupForm">
+
+            <!-- TikTok -->
+            <div class="platform tiktok" id="tiktokBox">
+                <div class="platform-head">
+                    <div class="platform-title"><span class="badge">T</span>TikTok</div>
+                    <label class="switch">
+                        <input type="checkbox" name="useTiktok" id="useTiktok" aria-label="Aktifkan TikTok" checked>
+                        <span class="slider"></span>
+                    </label>
+                </div>
+                <input type="text" name="tiktokId" id="tiktokId" placeholder="contoh: tribunnews" autocomplete="off" required>
+                <span class="hint">Username TikTok tanpa tanda @</span>
+            </div>
+
+            <!-- YouTube -->
+            <div class="platform youtube" id="youtubeBox">
+                <div class="platform-head">
+                    <div class="platform-title"><span class="badge">Y</span>YouTube</div>
+                    <label class="switch">
+                        <input type="checkbox" name="useYoutube" id="useYoutube" aria-label="Aktifkan YouTube" checked>
+                        <span class="slider"></span>
+                    </label>
+                </div>
+                <input type="text" name="youtubeId" id="youtubeId" placeholder="contoh: Qr9YLkJ5S7cs" autocomplete="off" required>
+                <span class="hint">Live ID dari URL: youtube.com/watch?v=<b>LIVE_ID</b></span>
+            </div>
+
+            <button type="submit" id="submitBtn">Mulai</button>
+            <p class="warning" id="warning">Tidak ada platform yang dipilih, hanya chat internal yang termonitor</p>
+        </form>
+    </main>
+
+    <script>
+        const submitBtn = document.getElementById('submitBtn');
+        const warning = document.getElementById('warning');
+
+        // pasangkan checkbox, kotak, dan input untuk tiap platform
+        const platforms = [
+            { toggle: 'useTiktok',  box: 'tiktokBox',  input: 'tiktokId'  },
+            { toggle: 'useYoutube', box: 'youtubeBox', input: 'youtubeId' }
+        ].map(p => ({
+            toggle: document.getElementById(p.toggle),
+            box: document.getElementById(p.box),
+            input: document.getElementById(p.input)
+        }));
+
+        function refresh() {
+            platforms.forEach(({ toggle, box, input }) => {
+                // input yang disabled tidak ikut terkirim dan tidak diperiksa "required"
+                input.disabled = !toggle.checked;
+                box.classList.toggle('off', !toggle.checked);
+            });
+
+            const anyOn = platforms.some(p => p.toggle.checked);
+            warning.classList.toggle('show', !anyOn);
+        }
+
+        platforms.forEach(({ toggle, input }) => {
+            toggle.addEventListener('change', () => {
+                refresh();
+                if (toggle.checked) input.focus();
+            });
+        });
+
+        refresh(); // set kondisi awal
+    </script>
+</body>
+</html>

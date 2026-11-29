@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Spek PC</title>
+    <style>
+        body {
+            background: transparent;
+            margin: 0;
+            font-family: sans-serif;
+        }
+        #spek {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            color: #fff;
+            padding: 16px 20px;
+            border-radius: 12px;
+            opacity: 0;
+            transform: translateY(20px);
+            transition: all 0.4s;
+        }
+        #spek.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        #spek h3 { margin: 0 0 8px; }
+        #spek ul { margin: 0; padding-left: 18px; }
+    </style>
+</head>
+<body>
+    <div id="spek">
+        <h3>Spek PC</h3>
+        <ul>
+            <li>CPU : Ryzen 5 5600</li>
+            <li>GPU : RTX 3060 12GB</li>
+            <li>RAM : 16GB DDR4</li>
+            <li>Storage : SSD 512GB</li>
+        </ul>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const socket = io();
+        const box = document.getElementById('spek');
+        let timer;
+
+        socket.on('show spek', () => {
+            box.classList.add('show');
+
+            clearTimeout(timer); // reset timer kalau dipicu lagi
+            timer = setTimeout(() => {
+                box.classList.remove('show');
+            }, 10000); // 10 detik
+        });
+    </script>
+</body>
+</html>
