@@ -1,12 +1,15 @@
 const { LiveChat } = require('youtube-chat-next');
 
-function startYouTube(liveId, emitChat, emitYtQueue) {
+function startYouTube(liveId, emitChat, emitYtQueue, emitYtConn) {
     const chat = new LiveChat({ liveId }, 5000, 'live');
 
     const messageQueue = [];
     let isProcessing = false;
     let stopped = false;   // penanda: handler ini sudah dihentikan
     let timer = null;      // simpan id setTimeout supaya bisa dibatalkan
+    let connected = false;
+
+    let interval = 0;
 
     function processQueue() {
         if (stopped || isProcessing || messageQueue.length === 0) {
@@ -20,10 +23,12 @@ function startYouTube(liveId, emitChat, emitYtQueue) {
         emitChat('YouTube', username, comment);
         emitYtQueue(messageQueue.length);
 
+        const interval = getDynamicInterval(messageQueue.length);
+
         timer = setTimeout(() => {
             isProcessing = false;
             processQueue();
-        }, 500);
+        }, interval);
     }
 
     chat.on('chat', (data) => {
@@ -36,6 +41,10 @@ function startYouTube(liveId, emitChat, emitYtQueue) {
             .join('');
 
         messageQueue.push({ username, comment });
+        connected = true;
+        if(connected){
+            
+        }
         processQueue();
     });
 
@@ -48,6 +57,36 @@ function startYouTube(liveId, emitChat, emitYtQueue) {
     });
 
     chat.start();
+
+    let smoothedQueue = 0;
+    let currentInterval = 150;
+
+    function getDynamicInterval(queueLength) {
+        const minInterval = 30;
+        const maxInterval = 250;
+
+        // Smoothing factor
+        const alpha = 0.15;
+
+        // Smooth queue fluctuation
+        smoothedQueue =
+            alpha * queueLength +
+            (1 - alpha) * smoothedQueue;
+
+        // Normalize queue
+        const ratio = Math.min(smoothedQueue / 100, 1);
+
+        // Calculate target interval
+        const targetInterval =
+            maxInterval -
+            ratio * (maxInterval - minInterval);
+
+        // Smooth interval transition
+        currentInterval +=
+            (targetInterval - currentInterval) * 0.2;
+
+        return Math.round(currentInterval);
+    }
 
     function stop() {
         stopped = true;

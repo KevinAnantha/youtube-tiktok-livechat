@@ -55,7 +55,7 @@
             align-items: center;
             justify-content: space-between;
             gap: 12px;
-            max-width: 720px;
+            max-width: 1000px;
             margin: 0 auto;
             padding: 14px 18px;
             background: var(--card);
@@ -68,6 +68,39 @@
         }
 
         .bar.scrolled { padding: 0; }
+
+        .queue {
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s ease, visibility 0.3s ease;
+        }
+
+        .queue.scrolled {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .hidden{
+            display: none !important;
+        }
+
+        .show{
+            display: block;
+        }
+
+        .connection {
+            display: none;
+        }
+
+        .connection.show {
+            display: block;
+        }
+
+        @media (max-width: 768px) {
+            .status-wrap .queue {
+                display: none !important;
+            }
+        }
 
         .bar.scrolled header {
             max-width: 100%;
@@ -97,6 +130,30 @@
             font-size: 0.8rem;
             font-weight: 700;
             background: var(--off);
+            border: 2px solid var(--ink);
+            border-radius: 999px;
+        }
+
+        .status_on {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 4px 12px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            background: #c9e6c0;
+            border: 2px solid var(--ink);
+            border-radius: 999px;
+        }
+
+        .status_off {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 4px 12px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            background: #ff746d;
             border: 2px solid var(--ink);
             border-radius: 999px;
         }
@@ -253,14 +310,23 @@
             <header>
                 <h1>Live Chat</h1>
                 <div class="status-wrap">
-                    <div class="status">
+                    <div id="ttQueueWrap" class="status queue hide">
+                        <span class="status-dot"></span>
+                        <span>TikTok Chat Queue :</span>
+                        <span id="ttQueue">0</span>
+                    </div>
+                    <div id="ytQueueWrap" class="status queue hide">
                         <span class="status-dot"></span>
                         <span>YT Chat Queue :</span>
                         <span id="ytQueue">0</span>
                     </div>
-                    <div class="status" id="status">
-                        <span class="status-dot"></span>
-                        <span id="statusText">Terputus</span>
+                    <div class="connection" id="ttStatus">
+                        <span>Tiktok :</span>
+                        <span id="ttStatusText">Terputus</span>
+                    </div>
+                    <div class="connection" id="ytStatus">
+                        <span>Youtube :</span>
+                        <span id="ytStatusText">Terputus</span>
                     </div>
                 </div>
             </header>
@@ -283,14 +349,23 @@
     <script src="/socket.io/socket.io.js"></script>
     <script>
         const bar = document.getElementById('bar');
+        const queues = document.querySelectorAll('.queue');
 
         function updateBar() {
-            // setelah di-scroll lebih dari 20px, pasang class "scrolled"
-            bar.classList.toggle('scrolled', window.scrollY > 20);
+            const isScrolled = window.scrollY > 20;
+            const isMobile = window.matchMedia('(max-width: 768px)').matches;
+
+            bar.classList.toggle('scrolled', isScrolled);
+
+            queues.forEach(queue => {
+                queue.classList.toggle('scrolled', isScrolled && !isMobile);
+            });
         }
 
         window.addEventListener('scroll', updateBar, { passive: true });
-        updateBar(); // cek kondisi awal
+        window.addEventListener('resize', updateBar);
+
+        updateBar();
     </script>
     <script>
         const socket = io();
@@ -298,8 +373,19 @@
         const form = document.getElementById('form');
         const input = document.getElementById('input');
         const messages = document.getElementById('messages');
-        const status = document.getElementById('status');
-        const statusText = document.getElementById('statusText');
+
+        const conections = document.querySelectorAll('.queue');
+
+        const ytQueueWrap = document.getElementById('ytQueueWrap');
+
+        const ytStatus = document.getElementById('ytStatus');
+        const ytStatusText = document.getElementById('ytStatusText');
+
+
+        const ttQueueWrap = document.getElementById('ttQueueWrap');
+
+        const ttStatus = document.getElementById('ttStatus');
+        const ttStatusText = document.getElementById('ttStatusText');
 
         const MAX_MESSAGES = 200; // batasi jumlah chat agar halaman tidak berat
 
@@ -317,13 +403,13 @@
 
         // ---------- status koneksi ----------
         socket.on('connect', function () {
-            status.classList.add('online');
-            statusText.textContent = 'Terhubung';
+            // status.classList.add('online');
+            // statusText.textContent = 'Terhubung';
         });
 
         socket.on('disconnect', function () {
-            status.classList.remove('online');
-            statusText.textContent = 'Terputus';
+            // status.classList.remove('online');
+            // statusText.textContent = 'Terputus';
         });
 
         // ---------- terima pesan ----------
@@ -331,10 +417,52 @@
             addMessage(msg);
         });
 
+        // ---------- update youtube status ----------
+        socket.on('youtube connection', function (val) {
+            if(val == 'connected'){
+                ytQueueWrap.classList.remove("hide");
+                ytStatus.classList.add("status_on");
+                ytStatus.classList.toggle('show', true);
+                ytStatusText.innerHTML = "Connected";
+            }else if(val == "error"){
+                ytStatus.classList.add("status_off");
+                ytStatus.classList.toggle('show', true);
+                ytStatusText.innerHTML = "Error";
+            }else{
+                ytStatus.classList.add("status");
+                ytStatus.classList.toggle('show', true);
+                ytStatusText.innerHTML = "Ended";
+            }        
+        });
+
+        // ---------- update youtube status ----------
+        socket.on('tiktok connection', function (val) {
+            if(val == 'connected'){
+                ttQueueWrap.classList.remove("hide");
+                ttStatus.classList.add("status_on");
+                ttStatus.classList.toggle('show', true);
+                ttStatusText.innerHTML = "Connected";
+            }else if(val == "error"){
+                ttStatus.classList.add("status_off");
+                ttStatus.classList.toggle('show', true);
+                ttStatusText.innerHTML = "Error";
+            }else{
+                ttStatus.classList.add("status");
+                ttStatus.classList.toggle('show', true);
+                ttStatusText.innerHTML = "Ended";
+            }        
+        });
+
         // ---------- update youtube queue ----------
         socket.on('youtube queue', function (val) {
             updateYtQueue(val);
-            console.log("yt queue : " + val);
+            // console.log("yt queue : " + val);
+        });
+
+        // ---------- update tiktok queue ----------
+        socket.on('tiktok queue', function (val) {
+            updateTiktokQueue(val);
+            // console.log("tt queue : " + val);
         });
 
         function createMessage(raw) {
@@ -399,6 +527,11 @@
 
         function updateYtQueue(val){
             const queue = document.getElementById('ytQueue');
+            queue.innerHTML = val;
+        }
+
+        function updateTiktokQueue(val){
+            const queue = document.getElementById('ttQueue');
             queue.innerHTML = val;
         }
 

@@ -6,12 +6,18 @@ const { Server } = require("socket.io");
 const io = new Server(server);
 
 const { startTikTok } = require('./handlers/tiktok');
-const { startYouTube } = require('./handlers/youtube');
+const { startYouTube } = require('./handlers/youtube_v2/youtube');
+const { stat } = require('fs');
 
 let chatHistory = [];
 let isStarted = false;
 let tiktokHandler = null;
 let youtubeHandler = null;
+
+let usingYoutube = false;
+let usingTiktok = false;
+let youtubeStatus = null;
+let tiktokStatus = null;
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
@@ -30,7 +36,7 @@ app.get('/setup', (req, res) => {
     res.sendFile(__dirname + '/src/setup.html');
 });
 
-app.post('/setup', (req, res) => {
+app.post('/setup', async (req, res) => {
     const { tiktokId, youtubeId, useTiktok, useYoutube } = req.body;
 
     if(useTiktok){
@@ -38,7 +44,8 @@ app.post('/setup', (req, res) => {
             return res.status(400).send('Semua field wajib diisi');
         }
         if (!isStarted) {
-            tiktokHandler = startTikTok(tiktokId, emitChat);
+            tiktokHandler = startTikTok(tiktokId, emitChat, emitTiktokQueue, emitTiktokConn);
+            usingTiktok = true;
         }
     }
     
@@ -47,7 +54,8 @@ app.post('/setup', (req, res) => {
             return res.status(400).send('Semua field wajib diisi');
         }
         if (!isStarted) {
-            youtubeHandler = startYouTube(youtubeId, emitChat, emitYtQueue);
+            youtubeHandler = await startYouTube(youtubeId, emitChat, emitYtQueue, emitYtConn);
+            usingYoutube = true;
         }
     }
     isStarted = true;
@@ -65,6 +73,9 @@ app.get('/logout', (req, res) => {
     }
     isStarted = false;
     chatHistory = [];
+    useTiktok = false;
+    useYoutube = false;
+
     return res.redirect('/');
 })
 
@@ -77,6 +88,13 @@ io.on('connection', (socket) => {
     chatHistory.forEach((item) => {
         socket.emit('chat message', item);
     });
+
+    if(usingYoutube){
+        socket.emit('youtube connection', youtubeStatus);
+    }
+    if(usingTiktok){
+        socket.emit('tiktok connection', tiktokStatus);
+    }
 
     socket.on('chat message', (msg) => {
         emitChat('Browser', 'Admin', msg);
@@ -103,6 +121,15 @@ function emitChat(platform, user, msg) {
 
 function emitYtQueue(queue){
     io.emit('youtube queue', queue);
+}
+function emitTiktokQueue(queue){
+    io.emit('tiktok queue', queue);
+}
+function emitYtConn(status){
+    youtubeStatus = status;
+}
+function emitTiktokConn(status){
+    tiktokStatus = status;
 }
 server.listen(3000, () => {
     console.log('listening on *:3000');
