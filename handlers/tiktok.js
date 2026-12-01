@@ -16,7 +16,7 @@ function startTikTok(username, emitChat, emitTiktokQueue, emitTiktokConn) {
 
         const { username, comment } = messageQueue.shift();
 
-        emitChat('TikTok', username, comment);
+        emitChat('TikTok', "@"+username, comment);
         emitTiktokQueue(messageQueue.length);
 
         const interval = getDynamicInterval(messageQueue.length);
