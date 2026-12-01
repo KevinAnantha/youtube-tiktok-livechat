@@ -1,7 +1,7 @@
 const { LiveChat } = require('youtube-chat');
 
 async function startYouTube(liveId, emitChat, emitYtQueue, emitYtConn){
-    const messageQueue = [];
+    let messageQueue = [];
     let isProcessing = false;
     let stopped = false;   // penanda: handler ini sudah dihentikan
     let timer = null;      // simpan id setTimeout supaya bisa dibatalkan
@@ -105,7 +105,10 @@ async function startYouTube(liveId, emitChat, emitYtQueue, emitYtConn){
     }
 
     function stop(){
-        liveChat.stop()
+        liveChat.stop();
+        messageQueue = [];
+        isProcessing = false;
+        stopped = false;
     }
 
     return { stop };

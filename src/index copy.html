@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Live Chat</title>
+    <style>
+        :root {
+            --bg: #e4e0d5;          /* abu batu hangat */
+            --card: #f3f0e8;        /* abu terang */
+            --ink: #2b302c;         /* arang kehijauan untuk teks & garis */
+            --muted: #6e746d;
+            --teal: #bcd7ce;        /* TikTok */
+            --sand: #dccfa4;        /* YouTube */
+            --leaf: #bcd3b4;        /* Browser */
+            --amber: #e0a553;       /* tombol kirim */
+            --forest: #6b9a78;      /* status terhubung */
+            --off: #d6d2c6;         /* netral */
+            --danger: #a8452f;      /* status terputus */
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            padding: 24px 16px 92px; /* ruang bawah untuk form yang menempel */
+            font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+            color: var(--ink);
+            background-color: var(--bg);
+            background-image: radial-gradient(rgba(43, 48, 44, 0.12) 1px, transparent 1px);
+            background-size: 18px 18px;
+        }
+
+        .wrap {
+            max-width: 720px;
+            margin: 0 auto;
+        }
+
+        .bar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 10;
+            padding: 24px 16px 0;
+            pointer-events: none;   /* area kosong di sekitar header tetap bisa diklik */
+            transition: padding 0.35s ease;
+        }
+
+        .bar-space { height: 83px; }
+
+        /* ---------- header ---------- */
+        header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            max-width: 720px;
+            margin: 0 auto;
+            padding: 14px 18px;
+            background: var(--card);
+            border: 2px solid var(--ink);
+            border-radius: 16px;
+            box-shadow: 4px 4px 0 var(--ink);
+            pointer-events: auto;
+            transition: max-width 0.35s ease, padding 0.35s ease, border-radius 0.35s ease,
+                        border-width 0.35s ease, box-shadow 0.35s ease;
+        }
+
+        .bar.scrolled { padding: 0; }
+
+        .queue {
+            display: none;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s ease, visibility 0.3s ease;
+        }
+
+        .queue.scrolled {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .hidden{
+            display: none !important;
+        }
+
+        .show{
+            display: block;
+        }
+
+        .connection {
+            display: none;
+        }
+
+        .connection.show {
+            display: block;
+        }
+
+        @media (max-width: 768px) {
+            .status-wrap .queue {
+                display: none !important;
+            }
+
+            .status-dot{
+                display: none;
+            }
+        }
+
+        .bar.scrolled header {
+            max-width: 100%;
+            padding: 10px 18px;
+            border-radius: 0;
+            border-width: 0 0 2px 0;
+            box-shadow: 0 4px 0 rgba(43, 48, 44, 0.15);
+        }
+
+        h1 {
+            margin: 0;
+            font-family: Georgia, "Times New Roman", serif;
+            font-size: 1.4rem;
+        }
+
+        .status-wrap{
+            display: flex;
+            gap: 12px;
+            align-items: end;
+        }
+
+        .status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 4px 12px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            background: var(--off);
+            border: 2px solid var(--ink);
+            border-radius: 999px;
+        }
+
+        .status_on {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 4px 12px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            background: #c9e6c0;
+            border: 2px solid var(--ink);
+            border-radius: 999px;
+        }
+
+        .status_off {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 4px 12px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            background: #ff746d;
+            border: 2px solid var(--ink);
+            border-radius: 999px;
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--danger);
+            border: 2px solid var(--ink);
+        }
+
+        .status.online .status-dot,
+        .status_on.online .status-dot,
+        .status_off.online .status-dot {
+            background: var(--forest);
+        }
+
+        /* ---------- daftar chat ---------- */
+        #messages {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .msg {
+            padding: 10px 14px 12px;
+            background: var(--card);
+            border: 2px solid var(--ink);
+            border-radius: 12px;
+            box-shadow: 3px 3px 0 var(--ink);
+            animation: pop 0.2s ease-out;
+        }
+
+        @keyframes pop {
+            from { opacity: 0; transform: translateY(6px); }
+            to   { opacity: 1; transform: none; }
+        }
+
+        .msg-head {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 6px;
+        }
+
+        .tag {
+            padding: 2px 10px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            background: var(--off);
+            border: 2px solid var(--ink);
+            border-radius: 999px;
+        }
+
+        .tag.tiktok  { background: var(--teal); }
+        .tag.youtube { background: var(--sand); }
+        .tag.browser { background: var(--leaf); }
+
+        .user {
+            font-weight: 700;
+            font-size: 0.92rem;
+            overflow-wrap: anywhere;
+        }
+
+        .text {
+            line-height: 1.45;
+            overflow-wrap: anywhere;
+        }
+
+        /* pesan tanpa format [Platform] | User : isi */
+        .msg.system {
+            text-align: center;
+            color: var(--muted);
+            font-size: 0.88rem;
+            background: transparent;
+            border-style: dashed;
+            box-shadow: none;
+        }
+
+        #empty {
+            padding: 28px 16px;
+            text-align: center;
+            color: var(--muted);
+            border: 2px dashed var(--ink);
+            border-radius: 14px;
+        }
+
+        /* ---------- form kirim ---------- */
+        #form {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            padding: 12px 16px;
+            background: var(--bg);
+            border-top: 2px solid var(--ink);
+        }
+
+        .form-inner {
+            display: flex;
+            gap: 10px;
+            max-width: 720px;
+            margin: 0 auto;
+        }
+
+        #input {
+            flex-grow: 1;
+            min-width: 0;
+            padding: 11px 14px;
+            font-family: inherit;
+            font-size: 0.95rem;
+            color: var(--ink);
+            background: var(--card);
+            border: 2px solid var(--ink);
+            border-radius: 12px;
+            outline: none;
+            transition: box-shadow 0.15s;
+        }
+
+        #input::placeholder { color: #a2a79f; }
+        #input:focus { box-shadow: 3px 3px 0 var(--ink); }
+
+        .btn {
+            padding: 0 18px;
+            font-family: inherit;
+            font-size: 0.95rem;
+            font-weight: 700;
+            color: var(--ink);
+            background: var(--amber);
+            border: 2px solid var(--ink);
+            border-radius: 12px;
+            box-shadow: 3px 3px 0 var(--ink);
+            cursor: pointer;
+            transition: transform 0.1s, box-shadow 0.1s;
+        }
+
+        .btn.secondary { background: var(--off); }
+
+        .btn:hover {
+            transform: translate(-1px, -1px);
+            box-shadow: 4px 4px 0 var(--ink);
+        }
+
+        .btn:active {
+            transform: translate(2px, 2px);
+            box-shadow: 1px 1px 0 var(--ink);
+        }
+    </style>
+</head>
+<body>
+    <div class="wrap">
+        <div class="bar" id="bar">
+            <header>
+                <h1>Live Chat</h1>
+                <div class="status-wrap">
+                    <div id="ttQueueWrap" class="status queue hidden">
+                        <span class="status-dot"></span>
+                        <span>TT Queue :</span>
+                        <span id="ttQueue">0</span>
+                    </div>
+                    <div id="ytQueueWrap" class="status queue hidden">
+                        <span class="status-dot"></span>
+                        <span>YT Queue :</span>
+                        <span id="ytQueue">0</span>
+                    </div>
+                    <div class="hidden status" id="ttStatus">
+                        <span class="status-dot"></span>
+                        <span>TT :</span>
+                        <span id="ttStatusText">Terputus</span>
+                    </div>
+                    <div class="hidden status" id="ytStatus">
+                        <span class="status-dot"></span>
+                        <span>YT :</span>
+                        <span id="ytStatusText">Terputus</span>
+                    </div>
+                </div>
+            </header>
+        </div>
+        <div class="bar-space"></div>
+
+        <ul id="messages">
+            <li id="empty">Menunggu chat masuk...</li>
+        </ul>
+    </div>
+
+    <form id="form" action="">
+        <div class="form-inner">
+            <input id="input" autocomplete="off" placeholder="Tulis pesan sebagai Admin...">
+            <button class="btn" type="submit">Kirim</button>
+            <button class="btn secondary" type="button" onclick="logout()">Logout</button>
+        </div>
+    </form>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const bar = document.getElementById('bar');
+        const queues = document.querySelectorAll('.queue');
+
+        function updateBar() {
+            const isScrolled = window.scrollY > 20;
+            const isMobile = window.matchMedia('(max-width: 768px)').matches;
+
+            bar.classList.toggle('scrolled', isScrolled);
+
+            queues.forEach(queue => {
+                queue.classList.toggle('scrolled', isScrolled && !isMobile);
+                // queue.classList.toggle('hidden', !isScrolled);
+            });
+        }
+
+        window.addEventListener('scroll', updateBar, { passive: true });
+        window.addEventListener('resize', updateBar);
+
+        updateBar();
+    </script>
+    <script>
+        const socket = io();
+
+        const form = document.getElementById('form');
+        const input = document.getElementById('input');
+        const messages = document.getElementById('messages');
+
+        const conections = document.querySelectorAll('.queue');
+
+        const ytQueueWrap = document.getElementById('ytQueueWrap');
+
+        const ytStatus = document.getElementById('ytStatus');
+        const ytStatusText = document.getElementById('ytStatusText');
+
+
+        const ttQueueWrap = document.getElementById('ttQueueWrap');
+
+
+        const ttStatus = document.getElementById('ttStatus');
+        const ttStatusText = document.getElementById('ttStatusText');
+
+        const MAX_MESSAGES = 200; // batasi jumlah chat agar halaman tidak berat
+
+        // cocokkan format: [Platform] | User : isi pesan
+        const pattern = /^\[(.+?)\]\s*\|\s*(.+?)\s*:\s*([\s\S]*)$/;
+
+        // ---------- kirim pesan ----------
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            if (input.value) {
+                socket.emit('chat message', input.value);
+                input.value = '';
+            }
+        });
+
+        // ---------- status koneksi ----------
+        socket.on('connect', function () {
+            // status.classList.add('online');
+            // statusText.textContent = 'Terhubung';
+        });
+
+        socket.on('disconnect', function () {
+            // status.classList.remove('online');
+            // statusText.textContent = 'Terputus';
+        });
+
+        // ---------- terima pesan ----------
+        socket.on('chat message', function (msg) {
+            addMessage(msg);
+        });
+
+        // ---------- update youtube status ----------
+        socket.on('youtube connection', function (val) {
+            // console.log('val: ' + val);
+            if(val == 'connected'){
+                ytQueueWrap.classList.remove("hidden");
+                ytStatus.classList.remove("status");
+                ytStatus.classList.remove("status_off");
+                ytStatus.classList.remove("hidden");
+                ytStatus.classList.add("status_on");
+                ytStatus.classList.toggle('show', true);
+                ytStatusText.innerHTML = "Online";
+                // ubah warna status menjadi hijau
+                ytStatus.classList.add("online");
+            }else if(val == "error"){
+                ytStatus.classList.remove("status");
+                ytStatus.classList.remove("status_on");
+                ytStatus.classList.remove("hidden");
+                ytStatus.classList.add("status_off");
+                ytStatus.classList.toggle('show', true);
+                ytStatusText.innerHTML = "Error";
+                // ubah warna status menjadi hijau
+                ytStatus.classList.remove("online");
+            }else if(val == 'connecting'){
+                ytStatus.classList.remove("status_on");
+                ytStatus.classList.remove("status_off");
+                ytStatus.classList.remove("hidden");
+                ytStatus.classList.add("status");
+                ytStatus.classList.toggle('show', true);
+                ytStatusText.innerHTML = "Connecting";
+                // ubah warna status menjadi hijau
+                ytStatus.classList.remove("online");
+            } 
+        });
+
+        // ---------- update youtube status ----------
+        socket.on('tiktok connection', function (val) {
+            // console.log('val: ' + val);
+            if(val == 'connected'){
+                // tampilin status
+                ttStatus.classList.toggle('show', true);
+                ttStatusText.innerHTML = "Online";
+                // munculin queue kalau sudah ada chat masuk
+                ttQueueWrap.classList.remove("hidden");
+                // tampilin status
+                ttStatus.classList.remove("hidden");
+                // clear warna status default & error
+                ttStatus.classList.remove("status");
+                ttStatus.classList.remove("status_off");
+                // ubah warna status menjadi hijau
+                ttStatus.classList.add("status_on");
+                // ubah warna ke ijo
+                ttStatus.classList.add('online');
+            }else if(val == "error"){
+                ttStatus.classList.remove("status_on");
+                ttStatus.classList.remove("status");
+                ttStatus.classList.remove("hidden");
+                ttStatus.classList.add("status_off");
+                ttStatus.classList.toggle('show', true);
+                ttStatusText.innerHTML = "Error";
+                // ubah warna ke merah
+                ttStatus.classList.remove('online');
+            }else if(val == 'connecting'){
+                ttStatus.classList.remove("status_on");
+                ttStatus.classList.remove("status_off");
+                ttStatus.classList.remove("hidden");
+                ttStatus.classList.add("status");
+                ttStatus.classList.toggle('show', true);
+                ttStatusText.innerHTML = "Connecting";
+                // ubah warna ke merah
+                ttStatus.classList.remove('online');
+            }else{
+
+            }
+        });
+
+        // ---------- update youtube queue ----------
+        socket.on('youtube queue', function (val) {
+            if(val > 0){
+                ytQueueWrap.classList.add("online");
+            }else{
+                ytQueueWrap.classList.remove("online");
+            }
+            updateYtQueue(val);
+            // console.log("yt queue : " + val);
+        });
+
+        // ---------- update tiktok queue ----------
+        socket.on('tiktok queue', function (val) {
+            if(val > 0){
+                ttQueueWrap.classList.add("online");
+            }else{
+                ttQueueWrap.classList.remove("online");
+            }
+            updateTiktokQueue(val);
+            // console.log("tt queue : " + val);
+        });
+
+        function createMessage(raw) {
+            const item = document.createElement('li');
+            const match = raw.match(pattern);
+
+            // format tidak cocok (mis. "+1 follower") -> tampilkan sebagai info biasa
+            if (!match) {
+                item.className = 'msg system';
+                item.textContent = raw;
+                return item;
+            }
+
+            const platform = match[1];
+            const user = match[2];
+            const text = match[3];
+
+            item.className = 'msg';
+
+            const head = document.createElement('div');
+            head.className = 'msg-head';
+
+            const tag = document.createElement('span');
+            // nama class dibersihkan: "TikTok" -> "tiktok"
+            tag.className = 'tag ' + platform.toLowerCase().replace(/[^a-z0-9]/g, '');
+            tag.textContent = platform;
+
+            const userEl = document.createElement('span');
+            userEl.className = 'user';
+            userEl.textContent = user;
+
+            head.appendChild(tag);
+            head.appendChild(userEl);
+
+            const body = document.createElement('div');
+            body.className = 'text';
+            body.textContent = text; // textContent, bukan innerHTML, supaya chat penonton tidak bisa menyisipkan HTML
+
+            item.appendChild(head);
+            item.appendChild(body);
+            return item;
+        }
+
+        function addMessage(raw) {
+            // hanya auto-scroll kalau user memang sedang di dasar halaman
+            const nearBottom =
+                window.innerHeight + window.scrollY >= document.body.scrollHeight - 120;
+
+            const empty = document.getElementById('empty');
+            if (empty) empty.remove();
+
+            messages.appendChild(createMessage(raw));
+
+            while (messages.children.length > MAX_MESSAGES) {
+                messages.removeChild(messages.firstChild);
+            }
+
+            if (nearBottom) {
+                window.scrollTo(0, document.body.scrollHeight);
+            }
+        }
+
+        function updateYtQueue(val){
+            const queue = document.getElementById('ytQueue');
+            queue.innerHTML = val;
+        }
+
+        function updateTiktokQueue(val){
+            const queue = document.getElementById('ttQueue');
+            queue.innerHTML = val;
+        }
+
+        function logout() {
+            window.location.replace("/logout");
+        }
+    </script>
+</body>
+</html>

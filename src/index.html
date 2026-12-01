@@ -36,6 +36,133 @@
             margin: 0 auto;
         }
 
+        /* ---------- box samping kiri & kanan (Desktop Only) ---------- */
+        .side-box {
+            position: fixed;
+            top: 24px;
+            bottom: 92px;
+            width: calc((100vw - 720px) / 2 - 40px);
+            padding: 16px;
+            background: var(--card);
+            border: 2px solid var(--ink);
+            border-radius: 16px;
+            box-shadow: 4px 4px 0 var(--ink);
+            overflow-y: auto;
+            z-index: 5;
+            transition: top 0.35s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+        }
+
+        .side-box.left {
+            left: 20px;
+            transform: translateX(0);
+        }
+
+        .side-box.right {
+            right: 20px;
+            transform: translateX(0);
+        }
+
+        /* State tertutup: bergeser keluar layar ke samping */
+        .side-box.left.closed {
+            transform: translateX(calc(-100% - 40px));
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .side-box.right.closed {
+            transform: translateX(calc(100% + 40px));
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        /* otomatis turun saat header menyusut penuh ke tepi ketika di-scroll */
+        body.has-scrolled .side-box {
+            top: 61px;
+        }
+
+        /* Header di dalam side-box agar judul dan tombol close sejajar */
+        .side-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin: 0 0 12px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid var(--ink);
+        }
+
+        .side-header h2 {
+            margin: 0;
+            padding: 0;
+            border: none;
+            font-family: Georgia, "Times New Roman", serif;
+            font-size: 1.05rem;
+        }
+
+        .side-close {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 26px;
+            height: 26px;
+            padding: 0;
+            font-family: inherit;
+            font-size: 1rem;
+            font-weight: 700;
+            line-height: 1;
+            color: var(--ink);
+            background: var(--off);
+            border: 2px solid var(--ink);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.15s, transform 0.1s;
+        }
+
+        .side-close:hover {
+            background: #ff746d;
+        }
+
+        .side-close:active {
+            transform: translate(1px, 1px);
+        }
+
+        /* Tombol < dan > di header (mirip .status, khusus desktop) */
+        .panel-toggle {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 4px 10px;
+            font-family: inherit;
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: var(--ink);
+            background: var(--off);
+            border: 2px solid var(--ink);
+            border-radius: 999px;
+            cursor: pointer;
+            transition: background 0.15s, transform 0.1s;
+        }
+
+        .panel-toggle:hover {
+            background: var(--amber);
+        }
+
+        .panel-toggle:active {
+            transform: translate(1px, 1px);
+        }
+
+        .panel-toggle.active {
+            background: #c9e6c0;
+        }
+
+        /* Sembunyikan box kiri & kanan serta tombolnya jika layar terlalu sempit / mobile */
+        @media (max-width: 1120px) {
+            .side-box,
+            .panel-toggle {
+                display: none !important;
+            }
+        }
+
         .bar {
             position: fixed;
             top: 0;
@@ -81,11 +208,11 @@
             visibility: visible;
         }
 
-        .hidden{
+        .hidden {
             display: none !important;
         }
 
-        .show{
+        .show {
             display: block;
         }
 
@@ -102,7 +229,7 @@
                 display: none !important;
             }
 
-            .status-dot{
+            .status-dot {
                 display: none;
             }
         }
@@ -121,10 +248,10 @@
             font-size: 1.4rem;
         }
 
-        .status-wrap{
+        .status-wrap {
             display: flex;
             gap: 12px;
-            align-items: end;
+            align-items: center;
         }
 
         .status {
@@ -257,6 +384,7 @@
             left: 0;
             right: 0;
             bottom: 0;
+            z-index: 10;
             padding: 12px 16px;
             background: var(--bg);
             border-top: 2px solid var(--ink);
@@ -311,9 +439,119 @@
             transform: translate(2px, 2px);
             box-shadow: 1px 1px 0 var(--ink);
         }
+
+        /* ---------- baris setting & toggle switch ---------- */
+        .setting-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 10px 12px;
+            margin-bottom: 10px;
+            background: var(--bg);
+            border: 2px solid var(--ink);
+            border-radius: 12px;
+        }
+
+        .setting-label {
+            font-weight: 700;
+            font-size: 0.92rem;
+            line-height: 1.35;
+        }
+
+        .switch {
+            position: relative;
+            display: block;
+            width: 52px;
+            height: 28px;
+            flex-shrink: 0;
+        }
+
+        .switch input {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            opacity: 0;
+            cursor: pointer;
+            z-index: 1;
+        }
+
+        .slider {
+            position: absolute;
+            inset: 0;
+            background: var(--off);
+            border: 2px solid var(--ink);
+            border-radius: 999px;
+            transition: background 0.2s;
+        }
+
+        .slider::before {
+            content: "";
+            position: absolute;
+            top: 50%;
+            left: 2px;
+            width: 20px;
+            height: 20px;
+            background: var(--card);
+            border: 2px solid var(--ink);
+            border-radius: 50%;
+            transform: translate(0, -50%);
+            transition: transform 0.2s;
+        }
+
+        .switch input:checked + .slider {
+            background: var(--forest);
+        }
+
+        .switch input:checked + .slider::before {
+            transform: translate(24px, -50%);
+        }
+
+        .switch input:focus-visible + .slider {
+            outline: 2px dashed var(--ink);
+            outline-offset: 3px;
+        }
     </style>
 </head>
 <body>
+    <!-- Box Samping Kiri -->
+    <aside class="side-box left" id="leftPanel">
+        <div class="side-header">
+            <h2>Setting Kiri</h2>
+            <button type="button" class="side-close" onclick="togglePanel('left', false)" title="Tutup">×</button>
+        </div>
+        <!-- Isi setting atau kontrol kiri di sini -->
+    </aside>
+
+    <!-- Box Samping Kanan -->
+    <!-- Box Samping Kanan -->
+    <aside class="side-box right" id="rightPanel">
+        <div class="side-header">
+            <h2>Setting Kanan</h2>
+            <button type="button" class="side-close" onclick="togglePanel('right', false)" title="Tutup">×</button>
+        </div>
+
+        <!-- Baris Setting A -->
+        <div class="setting-row">
+            <span class="setting-label">Enable Chat Overlay Notification</span>
+            <label class="switch">
+                <input type="checkbox" id="overlayChatSound" aria-label="Setting A">
+                <span class="slider"></span>
+            </label>
+        </div>
+
+        <!-- Baris Setting A -->
+        <div class="setting-row">
+            <span class="setting-label">Setting A</span>
+            <label class="switch">
+                <input type="checkbox" id="settingA" aria-label="Setting A">
+                <span class="slider"></span>
+            </label>
+        </div>
+    </aside>
+
     <div class="wrap">
         <div class="bar" id="bar">
             <header>
@@ -339,6 +577,10 @@
                         <span>YT :</span>
                         <span id="ytStatusText">Terputus</span>
                     </div>
+
+                    <!-- Tombol Toggle Panel Kiri & Kanan (Desktop Only) -->
+                    <button type="button" id="btnToggleLeft" class="panel-toggle active" onclick="togglePanel('left')" title="Tampilkan/Sembunyikan Setting Kiri">&lt;</button>
+                    <button type="button" id="btnToggleRight" class="panel-toggle active" onclick="togglePanel('right')" title="Tampilkan/Sembunyikan Setting Kanan">&gt;</button>
                 </div>
             </header>
         </div>
@@ -367,10 +609,10 @@
             const isMobile = window.matchMedia('(max-width: 768px)').matches;
 
             bar.classList.toggle('scrolled', isScrolled);
+            document.body.classList.toggle('has-scrolled', isScrolled);
 
             queues.forEach(queue => {
                 queue.classList.toggle('scrolled', isScrolled && !isMobile);
-                // queue.classList.toggle('hidden', !isScrolled);
             });
         }
 
@@ -393,9 +635,7 @@
         const ytStatus = document.getElementById('ytStatus');
         const ytStatusText = document.getElementById('ytStatusText');
 
-
         const ttQueueWrap = document.getElementById('ttQueueWrap');
-
 
         const ttStatus = document.getElementById('ttStatus');
         const ttStatusText = document.getElementById('ttStatusText');
@@ -432,8 +672,7 @@
 
         // ---------- update youtube status ----------
         socket.on('youtube connection', function (val) {
-            // console.log('val: ' + val);
-            if(val == 'connected'){
+            if (val == 'connected') {
                 ytQueueWrap.classList.remove("hidden");
                 ytStatus.classList.remove("status");
                 ytStatus.classList.remove("status_off");
@@ -441,97 +680,90 @@
                 ytStatus.classList.add("status_on");
                 ytStatus.classList.toggle('show', true);
                 ytStatusText.innerHTML = "Online";
-                // ubah warna status menjadi hijau
                 ytStatus.classList.add("online");
-            }else if(val == "error"){
+            } else if (val == "error") {
                 ytStatus.classList.remove("status");
                 ytStatus.classList.remove("status_on");
                 ytStatus.classList.remove("hidden");
                 ytStatus.classList.add("status_off");
                 ytStatus.classList.toggle('show', true);
                 ytStatusText.innerHTML = "Error";
-                // ubah warna status menjadi hijau
                 ytStatus.classList.remove("online");
-            }else if(val == 'connecting'){
+            } else if (val == 'connecting') {
                 ytStatus.classList.remove("status_on");
                 ytStatus.classList.remove("status_off");
                 ytStatus.classList.remove("hidden");
                 ytStatus.classList.add("status");
                 ytStatus.classList.toggle('show', true);
                 ytStatusText.innerHTML = "Connecting";
-                // ubah warna status menjadi hijau
                 ytStatus.classList.remove("online");
-            } 
+            }
         });
 
-        // ---------- update youtube status ----------
+        // ---------- update tiktok status ----------
         socket.on('tiktok connection', function (val) {
-            // console.log('val: ' + val);
-            if(val == 'connected'){
-                // tampilin status
+            if (val == 'connected') {
                 ttStatus.classList.toggle('show', true);
                 ttStatusText.innerHTML = "Online";
-                // munculin queue kalau sudah ada chat masuk
                 ttQueueWrap.classList.remove("hidden");
-                // tampilin status
                 ttStatus.classList.remove("hidden");
-                // clear warna status default & error
                 ttStatus.classList.remove("status");
                 ttStatus.classList.remove("status_off");
-                // ubah warna status menjadi hijau
                 ttStatus.classList.add("status_on");
-                // ubah warna ke ijo
                 ttStatus.classList.add('online');
-            }else if(val == "error"){
+            } else if (val == "error") {
                 ttStatus.classList.remove("status_on");
                 ttStatus.classList.remove("status");
                 ttStatus.classList.remove("hidden");
                 ttStatus.classList.add("status_off");
                 ttStatus.classList.toggle('show', true);
                 ttStatusText.innerHTML = "Error";
-                // ubah warna ke merah
                 ttStatus.classList.remove('online');
-            }else if(val == 'connecting'){
+            } else if (val == 'connecting') {
                 ttStatus.classList.remove("status_on");
                 ttStatus.classList.remove("status_off");
                 ttStatus.classList.remove("hidden");
                 ttStatus.classList.add("status");
                 ttStatus.classList.toggle('show', true);
                 ttStatusText.innerHTML = "Connecting";
-                // ubah warna ke merah
                 ttStatus.classList.remove('online');
-            }else{
-
             }
         });
 
         // ---------- update youtube queue ----------
         socket.on('youtube queue', function (val) {
-            if(val > 0){
+            if (val > 0) {
                 ytQueueWrap.classList.add("online");
-            }else{
+            } else {
                 ytQueueWrap.classList.remove("online");
             }
             updateYtQueue(val);
-            // console.log("yt queue : " + val);
         });
 
         // ---------- update tiktok queue ----------
         socket.on('tiktok queue', function (val) {
-            if(val > 0){
+            if (val > 0) {
                 ttQueueWrap.classList.add("online");
-            }else{
+            } else {
                 ttQueueWrap.classList.remove("online");
             }
             updateTiktokQueue(val);
-            // console.log("tt queue : " + val);
+        });
+
+        // ---------- state chat overlay sound toggle  ----------
+        socket.on('enableSound', function (val) {
+            if (val) {
+                overlayChatSound.checked = true;
+            } else {
+                overlayChatSound.checked = false;
+            }
+            updateTiktokQueue(val);
         });
 
         function createMessage(raw) {
             const item = document.createElement('li');
             const match = raw.match(pattern);
 
-            // format tidak cocok (mis. "+1 follower") -> tampilkan sebagai info biasa
             if (!match) {
                 item.className = 'msg system';
                 item.textContent = raw;
@@ -548,7 +780,6 @@
             head.className = 'msg-head';
 
             const tag = document.createElement('span');
-            // nama class dibersihkan: "TikTok" -> "tiktok"
             tag.className = 'tag ' + platform.toLowerCase().replace(/[^a-z0-9]/g, '');
             tag.textContent = platform;
 
@@ -561,7 +792,7 @@
 
             const body = document.createElement('div');
             body.className = 'text';
-            body.textContent = text; // textContent, bukan innerHTML, supaya chat penonton tidak bisa menyisipkan HTML
+            body.textContent = text;
 
             item.appendChild(head);
             item.appendChild(body);
@@ -569,7 +800,6 @@
         }
 
         function addMessage(raw) {
-            // hanya auto-scroll kalau user memang sedang di dasar halaman
             const nearBottom =
                 window.innerHeight + window.scrollY >= document.body.scrollHeight - 120;
 
@@ -587,12 +817,12 @@
             }
         }
 
-        function updateYtQueue(val){
+        function updateYtQueue(val) {
             const queue = document.getElementById('ytQueue');
             queue.innerHTML = val;
         }
 
-        function updateTiktokQueue(val){
+        function updateTiktokQueue(val) {
             const queue = document.getElementById('ttQueue');
             queue.innerHTML = val;
         }
@@ -600,6 +830,31 @@
         function logout() {
             window.location.replace("/logout");
         }
+
+        function togglePanel(side, forceState) {
+            const panel = document.getElementById(side === 'left' ? 'leftPanel' : 'rightPanel');
+            const btn = document.getElementById(side === 'left' ? 'btnToggleLeft' : 'btnToggleRight');
+
+            const shouldOpen = typeof forceState === 'boolean'
+                ? forceState
+                : panel.classList.contains('closed');
+
+            panel.classList.toggle('closed', !shouldOpen);
+            btn.classList.toggle('active', shouldOpen);
+        }
+
+        const overlayChatSound = document.getElementById('overlayChatSound');
+
+        overlayChatSound.addEventListener('change', function () {
+            const isActive = this.checked; // true (On) atau false (Off)
+
+            if (isActive) {
+                // Contoh kirim status ke server via socket.io:
+                socket.emit('overlayChatSound', true);
+            } else {
+                socket.emit('overlayChatSound', false);
+            }
+        });
     </script>
 </body>
 </html>

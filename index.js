@@ -18,6 +18,8 @@ let usingTiktok = false;
 let youtubeStatus = null;
 let tiktokStatus = null;
 
+let useChatOverlaySound = false;
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
@@ -108,6 +110,12 @@ io.on('connection', (socket) => {
 
     socket.on('chat message', (msg) => {
         emitChat('Browser', 'Admin', msg);
+    });
+
+    io.emit('enableSound', useChatOverlaySound);
+    socket.on('overlayChatSound', (val) => {
+        useChatOverlaySound = val;
+        io.emit('enableSound', useChatOverlaySound);
     });
 });
 
