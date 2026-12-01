@@ -101,6 +101,10 @@
             .status-wrap .queue {
                 display: none !important;
             }
+
+            .status-dot{
+                display: none;
+            }
         }
 
         .bar.scrolled header {
@@ -167,7 +171,11 @@
             border: 2px solid var(--ink);
         }
 
-        .status.online .status-dot { background: var(--forest); }
+        .status.online .status-dot,
+        .status_on.online .status-dot,
+        .status_off.online .status-dot {
+            background: var(--forest);
+        }
 
         /* ---------- daftar chat ---------- */
         #messages {
@@ -313,20 +321,22 @@
                 <div class="status-wrap">
                     <div id="ttQueueWrap" class="status queue hidden">
                         <span class="status-dot"></span>
-                        <span>TikTok Chat Queue :</span>
+                        <span>TT Queue :</span>
                         <span id="ttQueue">0</span>
                     </div>
                     <div id="ytQueueWrap" class="status queue hidden">
                         <span class="status-dot"></span>
-                        <span>YT Chat Queue :</span>
+                        <span>YT Queue :</span>
                         <span id="ytQueue">0</span>
                     </div>
-                    <div class="connection" id="ttStatus">
-                        <span>Tiktok :</span>
+                    <div class="hidden status" id="ttStatus">
+                        <span class="status-dot"></span>
+                        <span>TT :</span>
                         <span id="ttStatusText">Terputus</span>
                     </div>
-                    <div class="connection" id="ytStatus">
-                        <span>Youtube :</span>
+                    <div class="hidden status" id="ytStatus">
+                        <span class="status-dot"></span>
+                        <span>YT :</span>
                         <span id="ytStatusText">Terputus</span>
                     </div>
                 </div>
@@ -360,7 +370,7 @@
 
             queues.forEach(queue => {
                 queue.classList.toggle('scrolled', isScrolled && !isMobile);
-                queue.classList.toggle('hidden', !isScrolled);
+                // queue.classList.toggle('hidden', !isScrolled);
             });
         }
 
@@ -385,6 +395,7 @@
 
 
         const ttQueueWrap = document.getElementById('ttQueueWrap');
+
 
         const ttStatus = document.getElementById('ttStatus');
         const ttStatusText = document.getElementById('ttStatusText');
@@ -426,57 +437,92 @@
                 ytQueueWrap.classList.remove("hidden");
                 ytStatus.classList.remove("status");
                 ytStatus.classList.remove("status_off");
+                ytStatus.classList.remove("hidden");
                 ytStatus.classList.add("status_on");
                 ytStatus.classList.toggle('show', true);
                 ytStatusText.innerHTML = "Connected";
+                // ubah warna status menjadi hijau
+                ytStatus.classList.add("online");
             }else if(val == "error"){
                 ytStatus.classList.remove("status");
                 ytStatus.classList.remove("status_on");
+                ytStatus.classList.remove("hidden");
                 ytStatus.classList.add("status_off");
                 ytStatus.classList.toggle('show', true);
                 ytStatusText.innerHTML = "Error";
+                // ubah warna status menjadi hijau
+                ytStatus.classList.remove("online");
             }else if(val == 'connecting'){
                 ytStatus.classList.remove("status_on");
                 ytStatus.classList.remove("status_off");
+                ytStatus.classList.remove("hidden");
                 ytStatus.classList.add("status");
                 ytStatus.classList.toggle('show', true);
                 ytStatusText.innerHTML = "Connecting";
-            }       
+                // ubah warna status menjadi hijau
+                ytStatus.classList.remove("online");
+            } 
         });
 
         // ---------- update youtube status ----------
         socket.on('tiktok connection', function (val) {
             // console.log('val: ' + val);
             if(val == 'connected'){
-                ttQueueWrap.classList.remove("hidden");
-                ttStatus.classList.remove("status");
-                ttStatus.classList.remove("status_off");
-                ttStatus.classList.add("status_on");
+                // tampilin status
                 ttStatus.classList.toggle('show', true);
                 ttStatusText.innerHTML = "Connected";
+                // munculin queue kalau sudah ada chat masuk
+                ttQueueWrap.classList.remove("hidden");
+                // tampilin status
+                ttStatus.classList.remove("hidden");
+                // clear warna status default & error
+                ttStatus.classList.remove("status");
+                ttStatus.classList.remove("status_off");
+                // ubah warna status menjadi hijau
+                ttStatus.classList.add("status_on");
+                // ubah warna ke ijo
+                ttStatus.classList.add('online');
             }else if(val == "error"){
                 ttStatus.classList.remove("status_on");
                 ttStatus.classList.remove("status");
+                ttStatus.classList.remove("hidden");
                 ttStatus.classList.add("status_off");
                 ttStatus.classList.toggle('show', true);
                 ttStatusText.innerHTML = "Error";
+                // ubah warna ke merah
+                ttStatus.classList.remove('online');
             }else if(val == 'connecting'){
                 ttStatus.classList.remove("status_on");
                 ttStatus.classList.remove("status_off");
+                ttStatus.classList.remove("hidden");
                 ttStatus.classList.add("status");
                 ttStatus.classList.toggle('show', true);
                 ttStatusText.innerHTML = "Connecting";
-            }        
+                // ubah warna ke merah
+                ttStatus.classList.remove('online');
+            }else{
+
+            }
         });
 
         // ---------- update youtube queue ----------
         socket.on('youtube queue', function (val) {
+            if(val > 0){
+                ytQueueWrap.classList.add("online");
+            }else{
+                ytQueueWrap.classList.remove("online");
+            }
             updateYtQueue(val);
             // console.log("yt queue : " + val);
         });
 
         // ---------- update tiktok queue ----------
         socket.on('tiktok queue', function (val) {
+            if(val > 0){
+                ttQueueWrap.classList.add("online");
+            }else{
+                ttQueueWrap.classList.remove("online");
+            }
             updateTiktokQueue(val);
             // console.log("tt queue : " + val);
         });
