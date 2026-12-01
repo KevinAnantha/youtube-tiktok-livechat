@@ -7,7 +7,6 @@ const io = new Server(server);
 
 const { startTikTok } = require('./handlers/tiktok');
 const { startYouTube } = require('./handlers/youtube_v2/youtube');
-const { stat } = require('fs');
 
 let chatHistory = [];
 let isStarted = false;
@@ -44,6 +43,7 @@ app.post('/setup', async (req, res) => {
             return res.status(400).send('Semua field wajib diisi');
         }
         if (!isStarted) {
+            tiktokStatus = 'connecting';
             tiktokHandler = startTikTok(tiktokId, emitChat, emitTiktokQueue, emitTiktokConn);
             usingTiktok = true;
         }
@@ -54,6 +54,7 @@ app.post('/setup', async (req, res) => {
             return res.status(400).send('Semua field wajib diisi');
         }
         if (!isStarted) {
+            youtubeStatus = 'connecting';
             youtubeHandler = await startYouTube(youtubeId, emitChat, emitYtQueue, emitYtConn);
             usingYoutube = true;
         }
@@ -73,16 +74,25 @@ app.get('/logout', (req, res) => {
     }
     isStarted = false;
     chatHistory = [];
-    useTiktok = false;
-    useYoutube = false;
+    usingTiktok = false;
+    usingYoutube = false;
+
+    youtubeStatus = null;
+    tiktokStatus = null;
 
     return res.redirect('/');
 })
 
-app.get('/spek', (req, res) => {
+// ============= overlay ============= 
+
+app.get('/overlay/spek', (req, res) => {
     res.sendFile(__dirname + '/src/overlay/spek.html');
 })
-// ... route /follow, /chat, /chat_tok tetap sama ...
+
+app.get('/overlay/chat', (req, res) => {
+    res.sendFile(__dirname + '/src/overlay/chat.html');
+})
+// ============= end overlay ============= 
 
 io.on('connection', (socket) => {
     chatHistory.forEach((item) => {
@@ -127,10 +137,12 @@ function emitTiktokQueue(queue){
 }
 function emitYtConn(status){
     youtubeStatus = status;
+    io.emit('youtube connection', youtubeStatus);
 }
 function emitTiktokConn(status){
     tiktokStatus = status;
+    io.emit('tiktok connection', tiktokStatus);
 }
-server.listen(3000, () => {
-    console.log('listening on *:3000');
+server.listen(3003, () => {
+    console.log('listening on *:3003');
 });

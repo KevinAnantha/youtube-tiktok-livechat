@@ -310,12 +310,12 @@
             <header>
                 <h1>Live Chat</h1>
                 <div class="status-wrap">
-                    <div id="ttQueueWrap" class="status queue hide">
+                    <div id="ttQueueWrap" class="status queue hidden">
                         <span class="status-dot"></span>
                         <span>TikTok Chat Queue :</span>
                         <span id="ttQueue">0</span>
                     </div>
-                    <div id="ytQueueWrap" class="status queue hide">
+                    <div id="ytQueueWrap" class="status queue hidden">
                         <span class="status-dot"></span>
                         <span>YT Chat Queue :</span>
                         <span id="ytQueue">0</span>
@@ -419,37 +419,43 @@
 
         // ---------- update youtube status ----------
         socket.on('youtube connection', function (val) {
+            // console.log('val: ' + val);
             if(val == 'connected'){
-                ytQueueWrap.classList.remove("hide");
+                ytQueueWrap.classList.remove("hidden");
+                ytStatus.classList.remove("status");
                 ytStatus.classList.add("status_on");
                 ytStatus.classList.toggle('show', true);
                 ytStatusText.innerHTML = "Connected";
             }else if(val == "error"){
+                ytStatus.classList.remove("status");
                 ytStatus.classList.add("status_off");
                 ytStatus.classList.toggle('show', true);
                 ytStatusText.innerHTML = "Error";
-            }else{
+            }else if(val == 'connecting'){
                 ytStatus.classList.add("status");
                 ytStatus.classList.toggle('show', true);
-                ytStatusText.innerHTML = "Ended";
-            }        
+                ytStatusText.innerHTML = "Connecting";
+            }       
         });
 
         // ---------- update youtube status ----------
         socket.on('tiktok connection', function (val) {
+            // console.log('val: ' + val);
             if(val == 'connected'){
-                ttQueueWrap.classList.remove("hide");
+                ttQueueWrap.classList.remove("hidden");
+                ttStatus.classList.remove("status");
                 ttStatus.classList.add("status_on");
                 ttStatus.classList.toggle('show', true);
                 ttStatusText.innerHTML = "Connected";
             }else if(val == "error"){
+                ttStatus.classList.remove("status");
                 ttStatus.classList.add("status_off");
                 ttStatus.classList.toggle('show', true);
                 ttStatusText.innerHTML = "Error";
-            }else{
+            }else if(val == 'connecting'){
                 ttStatus.classList.add("status");
                 ttStatus.classList.toggle('show', true);
-                ttStatusText.innerHTML = "Ended";
+                ttStatusText.innerHTML = "Connecting";
             }        
         });
 

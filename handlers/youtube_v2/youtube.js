@@ -71,7 +71,7 @@ async function startYouTube(liveId, emitChat, emitYtQueue, emitYtConn){
     // Start fetch loop
     const ok = await liveChat.start()
     if (!ok) {
-    console.log("Failed to start, check emitted error")
+        // console.log("Failed to start, check emitted error")
     }
 
     let smoothedQueue = 0;
