@@ -321,6 +321,38 @@
         // cocokkan format: [Platform] | User : isi pesan
         const pattern = /^\[(.+?)\]\s*\|\s*(.+?)\s*:\s*([\s\S]*)$/;
 
+        // --- TAMBAHAN: Fungsi Suara Notifikasi (Web Audio API) ---
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        function playNotifSound() {
+            // Mengaktifkan kembali AudioContext jika diblokir oleh kebijakan autoplay browser
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+
+            // Tipe gelombang 'sine' menghasilkan suara yang lembut
+            osc.type = 'sine';
+            // Nada naik cepat dari C6 (1046 Hz) ke E6 (1318 Hz) seperti efek "ding-tong" lembut
+            osc.frequency.setValueAtTime(1046.5, now);
+            osc.frequency.exponentialRampToValueAtTime(1318.5, now + 0.08);
+
+            // Atur volume (0.25 agar tidak terlalu keras/mengagetkan)
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(0.25, now + 0.01);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            osc.start(now);
+            osc.stop(now + 0.25);
+        }
+        // --------------------------------------------------------
+
         // ---------- status koneksi ----------
         socket.on('connect', function () {
             // status.classList.add('online');
@@ -387,6 +419,8 @@
             if (empty) empty.remove();
 
             messages.appendChild(createMessage(raw));
+
+            playNotifSound();
 
             while (messages.children.length > MAX_MESSAGES) {
                 messages.removeChild(messages.firstChild);
