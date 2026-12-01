@@ -7,6 +7,7 @@ const io = new Server(server);
 
 const { startTikTok } = require('./handlers/tiktok');
 const { startYouTube } = require('./handlers/youtube_v2/youtube');
+const { searchVideoId } = require('./handlers/video_search/video_search');
 
 let chatHistory = [];
 let isStarted = false;
@@ -94,6 +95,10 @@ app.get('/overlay/spek', (req, res) => {
 app.get('/overlay/chat', (req, res) => {
     res.sendFile(__dirname + '/src/overlay/chat.html');
 })
+
+app.get('/overlay/musik', (req, res) => {
+    res.sendFile(__dirname + '/src/overlay/musik.html');
+})
 // ============= end overlay ============= 
 
 io.on('connection', (socket) => {
@@ -121,7 +126,7 @@ io.on('connection', (socket) => {
 
 let lastSpek = 0;
 
-function emitChat(platform, user, msg) {
+async function emitChat(platform, user, msg) {
     const message = `[${platform}] | ${user} : ${msg}`;
     io.emit('chat message', message);
 
@@ -134,6 +139,13 @@ function emitChat(platform, user, msg) {
             lastSpek = now;
             io.emit('show spek');
         }
+    }
+
+    if (msg.toLowerCase().includes("musik!")) {
+        const rawTittle = msg;
+        const judulLagu = rawTittle.replace(/^musik!\s*/i, '');
+        let videoId = await searchVideoId(judulLagu);
+        io.emit('sendVideoId', videoId);
     }
 }
 
