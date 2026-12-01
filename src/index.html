@@ -23,7 +23,7 @@
 
         body {
             margin: 0;
-            padding: 24px 16px 100px; /* ruang bawah untuk form yang menempel */
+            padding: 24px 16px 92px; /* ruang bawah untuk form yang menempel */
             font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
             color: var(--ink);
             background-color: var(--bg);
@@ -55,7 +55,7 @@
             align-items: center;
             justify-content: space-between;
             gap: 12px;
-            max-width: 1000px;
+            max-width: 720px;
             margin: 0 auto;
             padding: 14px 18px;
             background: var(--card);
@@ -70,6 +70,7 @@
         .bar.scrolled { padding: 0; }
 
         .queue {
+            display: none;
             opacity: 0;
             visibility: hidden;
             transition: opacity 0.3s ease, visibility 0.3s ease;
@@ -359,6 +360,7 @@
 
             queues.forEach(queue => {
                 queue.classList.toggle('scrolled', isScrolled && !isMobile);
+                queue.classList.toggle('hidden', !isScrolled);
             });
         }
 
