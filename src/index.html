@@ -425,15 +425,19 @@
             if(val == 'connected'){
                 ytQueueWrap.classList.remove("hidden");
                 ytStatus.classList.remove("status");
+                ytStatus.classList.remove("status_off");
                 ytStatus.classList.add("status_on");
                 ytStatus.classList.toggle('show', true);
                 ytStatusText.innerHTML = "Connected";
             }else if(val == "error"){
                 ytStatus.classList.remove("status");
+                ytStatus.classList.remove("status_on");
                 ytStatus.classList.add("status_off");
                 ytStatus.classList.toggle('show', true);
                 ytStatusText.innerHTML = "Error";
             }else if(val == 'connecting'){
+                ytStatus.classList.remove("status_on");
+                ytStatus.classList.remove("status_off");
                 ytStatus.classList.add("status");
                 ytStatus.classList.toggle('show', true);
                 ytStatusText.innerHTML = "Connecting";
@@ -446,15 +450,19 @@
             if(val == 'connected'){
                 ttQueueWrap.classList.remove("hidden");
                 ttStatus.classList.remove("status");
+                ttStatus.classList.remove("status_off");
                 ttStatus.classList.add("status_on");
                 ttStatus.classList.toggle('show', true);
                 ttStatusText.innerHTML = "Connected";
             }else if(val == "error"){
+                ttStatus.classList.remove("status_on");
                 ttStatus.classList.remove("status");
                 ttStatus.classList.add("status_off");
                 ttStatus.classList.toggle('show', true);
                 ttStatusText.innerHTML = "Error";
             }else if(val == 'connecting'){
+                ttStatus.classList.remove("status_on");
+                ttStatus.classList.remove("status_off");
                 ttStatus.classList.add("status");
                 ttStatus.classList.toggle('show', true);
                 ttStatusText.innerHTML = "Connecting";
