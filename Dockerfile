@@ -9,5 +9,5 @@ COPY . .
  
 EXPOSE 3003
  
-CMD ["npm start"]
+CMD ["node", "--max-http-header-size=65536", "index.js"]
  
