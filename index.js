@@ -160,10 +160,17 @@ io.on('connection', (socket) => {
         }
     });
 
+    socket.on('playSong', (val) => {
+        if(val){
+            // trigger overlay playlist
+            io.emit('playSongTrigger', true);
+        }
+    });
+
     socket.on('stopSong', (val) => {
         if(val){
             // trigger overlay playlist
-            io.emit('StopSongTrigger', true);
+            io.emit('stopSongTrigger', true);
         }
     });
 

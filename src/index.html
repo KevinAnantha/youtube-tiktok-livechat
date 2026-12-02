@@ -19,6 +19,7 @@
             </div>
             <div class="music-button" style="margin-top: 0.8rem;">
                 <button class="btn-music" onclick="playPrev()">prev</button>
+                <button class="btn-music" onclick="playNow()">prev</button>
                 <button class="btn-music" onclick="playNext()">next</button>
                 <button class="btn-music stop" onclick="stopLagu()">Stop</button>
             </div>
@@ -490,6 +491,20 @@
             renderPlaylist('append');
         });
 
+        // trigger play current song
+        socket.on('playSongTrigger', function (val) {
+            if(val){
+                putarLagu(playlist[0].videoId);
+            }
+        });
+
+        // trigger stop current song
+        socket.on('stopSongTrigger', function (val) {
+            if(val){
+                stopLagu();
+            }
+        });
+
         // Update keseluruhan playlist saat Next atau Prev
         socket.on('playNext', function (data) {
             console.log('[playNext] data mentah dari server:', data);
@@ -525,6 +540,10 @@
             socket.emit('prevSong', true);
         }
 
+        function playNow(){
+            socket.emit('playSong', true);
+        }
+
         // 2. Fungsi ini otomatis dipanggil oleh YouTube saat script API selesai dimuat
         function onYouTubeIframeAPIReady() {
             player = new YT.Player('yt-player', {
@@ -539,6 +558,9 @@
                     onReady: () => {
                         playerSiap = true;
                         console.log('Player YouTube siap!');
+                        if(playlist.length > 0){
+                            putarLagu(playlist[0].videoId);
+                        }
                     },
                     onStateChange: (event) => {
                         // YT.PlayerState.ENDED bernilai 0 (artinya lagu sudah selesai)
