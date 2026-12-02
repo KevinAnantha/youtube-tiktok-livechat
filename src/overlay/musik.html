@@ -32,8 +32,8 @@
         // 2. Fungsi ini otomatis dipanggil oleh YouTube saat script API selesai dimuat
         function onYouTubeIframeAPIReady() {
             player = new YT.Player('yt-player', {
-                height: '200', // bisa diubah jadi '0' jika ingin disembunyikan
-                width: '350',  // bisa diubah jadi '0' jika ingin disembunyikan
+                height: '600', // bisa diubah jadi '0' jika ingin disembunyikan
+                width: '800',  // bisa diubah jadi '0' jika ingin disembunyikan
                 videoId: '',   // kosongkan di awal agar tidak langsung memutar apa pun
                 playerVars: {
                     autoplay: 1,
@@ -47,7 +47,7 @@
                     onStateChange: (event) => {
                         // YT.PlayerState.ENDED bernilai 0 (artinya lagu sudah selesai)
                         if (event.data === YT.PlayerState.ENDED) {
-                            console.log('Lagu selesai! Lanjut putar antrean berikutnya...');
+                            io.emt('song finished', true);
                         }
                     }
                 }

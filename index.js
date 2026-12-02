@@ -4,6 +4,7 @@ const http = require('http');
 const server = http.createServer(app);
 const { Server } = require("socket.io");
 const io = new Server(server);
+const path = require('path');
 
 const { startTikTok } = require('./handlers/tiktok');
 const { startYouTube } = require('./handlers/youtube_v2/youtube');
@@ -21,8 +22,15 @@ let tiktokStatus = null;
 
 let useChatOverlaySound = false;
 
+// playlist music
+let isPlayingSong = false;
+let playlist = [];
+let playedSongs = [];
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+
+app.use(express.static(path.join(__dirname, 'public')));
 
 app.get('/', (req, res) => {
     if(!isStarted){
@@ -83,6 +91,10 @@ app.get('/logout', (req, res) => {
     youtubeStatus = null;
     tiktokStatus = null;
 
+    playlist = [];
+    playedSongs = [];
+    isPlayingSong = false;
+
     return res.redirect('/');
 })
 
@@ -99,6 +111,10 @@ app.get('/overlay/chat', (req, res) => {
 app.get('/overlay/musik', (req, res) => {
     res.sendFile(__dirname + '/src/overlay/musik.html');
 })
+
+app.get('/overlay/playlist', (req, res) => {
+    res.sendFile(__dirname + '/src/overlay/playlist.html');
+})
 // ============= end overlay ============= 
 
 io.on('connection', (socket) => {
@@ -113,8 +129,42 @@ io.on('connection', (socket) => {
         socket.emit('tiktok connection', tiktokStatus);
     }
 
+    // kirim playlist untuk pertama
+    if(playlist.length > 0){
+        socket.emit('playlist', playlist);
+    }
+
     socket.on('chat message', (msg) => {
         emitChat('Browser', 'Admin', msg);
+    });
+
+    socket.on('nextSong', (val) => {
+        if(val){
+            // hapus lagu selesai dan pindahkan ke playedSongs
+            const finished = playlist.shift();
+            playedSongs.push(finished);
+            io.emit('playNext', playlist);
+            // trigger overlay playlist
+            io.emit('nextSongTrigger', true);
+        }
+    });
+
+    socket.on('prevSong', (val) => {
+        if(val && playedSongs.length >= 1){
+            // pindah lagu played ke playlist
+            const lastPlayedSong = playedSongs.pop();
+            playlist.unshift(lastPlayedSong);
+            io.emit('playNext', playlist);
+            // trigger overlay playlist
+            io.emit('prevSongTrigger', true);
+        }
+    });
+
+    socket.on('stopSong', (val) => {
+        if(val){
+            // trigger overlay playlist
+            io.emit('StopSongTrigger', true);
+        }
     });
 
     io.emit('enableSound', useChatOverlaySound);
@@ -132,6 +182,11 @@ async function emitChat(platform, user, msg) {
 
     chatHistory.push(message);
 
+    // hapus chat diatas 200
+    if(chatHistory.length >= 200){
+        chatHistory.shift();
+    }
+
     if (msg.toLowerCase().includes("spek!")) {
         const now = Date.now();
         // cooldown 15 detik supaya tidak di-spam
@@ -144,8 +199,16 @@ async function emitChat(platform, user, msg) {
     if (msg.toLowerCase().includes("musik!")) {
         const rawTittle = msg;
         const judulLagu = rawTittle.replace(/^musik!\s*/i, '');
-        let videoId = await searchVideoId(judulLagu);
-        io.emit('sendVideoId', videoId);
+        let videoData = await searchVideoId(judulLagu, emitChat);
+        if(videoData){
+            playlist.push(videoData);
+            if(!isPlayingSong){
+                io.emit('playlist', playlist);
+                isPlayingSong = true;
+            }else{
+                io.emit('newSong', videoData);
+            }
+        }
     }
 }
 

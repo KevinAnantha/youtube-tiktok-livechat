@@ -1,6 +1,6 @@
 const yts = require('yt-search');
 
-async function searchVideoId(kataKunci) {
+async function searchVideoId(kataKunci, emitChat) {
     // 1. Lakukan pencarian
     const hasil = await yts(kataKunci);
 
@@ -15,10 +15,14 @@ async function searchVideoId(kataKunci) {
         // console.log('Video ID :', videoPertama.videoId); // <--- INI ID VIDEONYA
         // console.log('Durasi   :', videoPertama.timestamp);
         // console.log('URL      :', videoPertama.url);
-        
-        return videoPertama.videoId;
+        emitChat('Browser', 'Music Player', `Added : ${videoPertama.title} - ${videoPertama.timestamp}`)
+        return {
+            videoId: videoPertama.videoId,
+            judul: videoPertama.title,
+            durasi: videoPertama.timestamp
+        };
     } else {
-        console.log('Video tidak ditemukan');
+        emitChat('Browser', 'Music Player', 'Musik tidak ditemukan, Coba lagi :(')
         return null;
     }
 }

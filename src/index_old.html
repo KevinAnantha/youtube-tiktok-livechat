@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Live Chat</title>
+    <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+    <!-- Box Samping Kiri -->
+    <aside class="side-box left" id="leftPanel">
+        <div class="side-header">
+            <h2>Setting Kiri</h2>
+            <button type="button" class="side-close" onclick="togglePanel('left', false)" title="Tutup">×</button>
+        </div>
+        <div class="music-wrap">
+            <div class="yt-wrapper">
+                <div id="yt-player"></div>
+            </div>
+            <div class="music-button" style="margin-top: 0.8rem;">
+                <button class="btn-music" onclick="playPrev()">prev</button>
+                <button class="btn-music" onclick="playNext()">next</button>
+                <button class="btn-music stop" onclick="stopLagu()">Stop</button>
+            </div>
+
+            <!-- Daftar Playlist (Hanya bagian ini yang scroll) -->
+            <div class="playlist-wrap">
+                <div class="playlist-title-bar">
+                    <span>Daftar Playlist</span>
+                    <span id="playlistCount">0 lagu</span>
+                </div>
+                <ul id="playlistList">
+                    <li class="playlist-empty">Belum ada lagu di playlist</li>
+                </ul>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Box Samping Kanan -->
+    <!-- Box Samping Kanan -->
+    <aside class="side-box right" id="rightPanel">
+        <div class="side-header">
+            <h2>Setting Kanan</h2>
+            <button type="button" class="side-close" onclick="togglePanel('right', false)" title="Tutup">×</button>
+        </div>
+
+        <!-- Baris Setting A -->
+        <div class="setting-row">
+            <span class="setting-label">Enable Chat Overlay Notification</span>
+            <label class="switch">
+                <input type="checkbox" id="overlayChatSound" aria-label="Setting A">
+                <span class="slider"></span>
+            </label>
+        </div>
+
+        <!-- Baris Setting A -->
+        <div class="setting-row">
+            <span class="setting-label">Setting A</span>
+            <label class="switch">
+                <input type="checkbox" id="settingA" aria-label="Setting A">
+                <span class="slider"></span>
+            </label>
+        </div>
+    </aside>
+
+    <div class="wrap">
+        <div class="bar" id="bar">
+            <header>
+                <h1>Live Chat</h1>
+                <div class="status-wrap">
+                    <div id="ttQueueWrap" class="status queue hidden">
+                        <span class="status-dot"></span>
+                        <span>TT Queue :</span>
+                        <span id="ttQueue">0</span>
+                    </div>
+                    <div id="ytQueueWrap" class="status queue hidden">
+                        <span class="status-dot"></span>
+                        <span>YT Queue :</span>
+                        <span id="ytQueue">0</span>
+                    </div>
+                    <div class="hidden status" id="ttStatus">
+                        <span class="status-dot"></span>
+                        <span>TT :</span>
+                        <span id="ttStatusText">Terputus</span>
+                    </div>
+                    <div class="hidden status" id="ytStatus">
+                        <span class="status-dot"></span>
+                        <span>YT :</span>
+                        <span id="ytStatusText">Terputus</span>
+                    </div>
+
+                    <!-- Tombol Toggle Panel Kiri & Kanan (Desktop Only) -->
+                    <button type="button" id="btnToggleLeft" class="panel-toggle active" onclick="togglePanel('left')" title="Tampilkan/Sembunyikan Setting Kiri">&lt;</button>
+                    <button type="button" id="btnToggleRight" class="panel-toggle active" onclick="togglePanel('right')" title="Tampilkan/Sembunyikan Setting Kanan">&gt;</button>
+                </div>
+            </header>
+        </div>
+        <div class="bar-space"></div>
+
+        <ul id="messages">
+            <li id="empty">Menunggu chat masuk...</li>
+        </ul>
+    </div>
+
+    <form id="form" action="">
+        <div class="form-inner">
+            <input id="input" autocomplete="off" placeholder="Tulis pesan sebagai Admin...">
+            <button class="btn" type="submit">Kirim</button>
+            <button class="btn secondary" type="button" onclick="logout()">Logout</button>
+        </div>
+    </form>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="https://www.youtube.com/iframe_api"></script>
+    <script>
+        const bar = document.getElementById('bar');
+        const queues = document.querySelectorAll('.queue');
+
+        function updateBar() {
+            const isScrolled = window.scrollY > 20;
+            const isMobile = window.matchMedia('(max-width: 768px)').matches;
+
+            bar.classList.toggle('scrolled', isScrolled);
+            document.body.classList.toggle('has-scrolled', isScrolled);
+
+            queues.forEach(queue => {
+                queue.classList.toggle('scrolled', isScrolled && !isMobile);
+            });
+        }
+
+        window.addEventListener('scroll', updateBar, { passive: true });
+        window.addEventListener('resize', updateBar);
+
+        updateBar();
+    </script>
+    <script>
+        const socket = io();
+
+        const form = document.getElementById('form');
+        const input = document.getElementById('input');
+        const messages = document.getElementById('messages');
+
+        const conections = document.querySelectorAll('.queue');
+
+        const ytQueueWrap = document.getElementById('ytQueueWrap');
+
+        const ytStatus = document.getElementById('ytStatus');
+        const ytStatusText = document.getElementById('ytStatusText');
+
+        const ttQueueWrap = document.getElementById('ttQueueWrap');
+
+        const ttStatus = document.getElementById('ttStatus');
+        const ttStatusText = document.getElementById('ttStatusText');
+
+        const MAX_MESSAGES = 200; // batasi jumlah chat agar halaman tidak berat
+
+        // cocokkan format: [Platform] | User : isi pesan
+        const pattern = /^\[(.+?)\]\s*\|\s*(.+?)\s*:\s*([\s\S]*)$/;
+
+        // ---------- kirim pesan ----------
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            if (input.value) {
+                socket.emit('chat message', input.value);
+                input.value = '';
+            }
+        });
+
+        // ---------- status koneksi ----------
+        socket.on('connect', function () {
+            // status.classList.add('online');
+            // statusText.textContent = 'Terhubung';
+        });
+
+        socket.on('disconnect', function () {
+            // status.classList.remove('online');
+            // statusText.textContent = 'Terputus';
+        });
+
+        // ---------- terima pesan ----------
+        socket.on('chat message', function (msg) {
+            addMessage(msg);
+        });
+
+        // ---------- update youtube status ----------
+        socket.on('youtube connection', function (val) {
+            if (val == 'connected') {
+                ytQueueWrap.classList.remove("hidden");
+                ytStatus.classList.remove("status");
+                ytStatus.classList.remove("status_off");
+                ytStatus.classList.remove("hidden");
+                ytStatus.classList.add("status_on");
+                ytStatus.classList.toggle('show', true);
+                ytStatusText.innerHTML = "Online";
+                ytStatus.classList.add("online");
+            } else if (val == "error") {
+                ytStatus.classList.remove("status");
+                ytStatus.classList.remove("status_on");
+                ytStatus.classList.remove("hidden");
+                ytStatus.classList.add("status_off");
+                ytStatus.classList.toggle('show', true);
+                ytStatusText.innerHTML = "Error";
+                ytStatus.classList.remove("online");
+            } else if (val == 'connecting') {
+                ytStatus.classList.remove("status_on");
+                ytStatus.classList.remove("status_off");
+                ytStatus.classList.remove("hidden");
+                ytStatus.classList.add("status");
+                ytStatus.classList.toggle('show', true);
+                ytStatusText.innerHTML = "Connecting";
+                ytStatus.classList.remove("online");
+            }
+        });
+
+        // ---------- update tiktok status ----------
+        socket.on('tiktok connection', function (val) {
+            if (val == 'connected') {
+                ttStatus.classList.toggle('show', true);
+                ttStatusText.innerHTML = "Online";
+                ttQueueWrap.classList.remove("hidden");
+                ttStatus.classList.remove("hidden");
+                ttStatus.classList.remove("status");
+                ttStatus.classList.remove("status_off");
+                ttStatus.classList.add("status_on");
+                ttStatus.classList.add('online');
+            } else if (val == "error") {
+                ttStatus.classList.remove("status_on");
+                ttStatus.classList.remove("status");
+                ttStatus.classList.remove("hidden");
+                ttStatus.classList.add("status_off");
+                ttStatus.classList.toggle('show', true);
+                ttStatusText.innerHTML = "Error";
+                ttStatus.classList.remove('online');
+            } else if (val == 'connecting') {
+                ttStatus.classList.remove("status_on");
+                ttStatus.classList.remove("status_off");
+                ttStatus.classList.remove("hidden");
+                ttStatus.classList.add("status");
+                ttStatus.classList.toggle('show', true);
+                ttStatusText.innerHTML = "Connecting";
+                ttStatus.classList.remove('online');
+            }
+        });
+
+        // ---------- update youtube queue ----------
+        socket.on('youtube queue', function (val) {
+            if (val > 0) {
+                ytQueueWrap.classList.add("online");
+            } else {
+                ytQueueWrap.classList.remove("online");
+            }
+            updateYtQueue(val);
+        });
+
+        // ---------- update tiktok queue ----------
+        socket.on('tiktok queue', function (val) {
+            if (val > 0) {
+                ttQueueWrap.classList.add("online");
+            } else {
+                ttQueueWrap.classList.remove("online");
+            }
+            updateTiktokQueue(val);
+        });
+
+        // ---------- state chat overlay sound toggle  ----------
+        socket.on('enableSound', function (val) {
+            if (val) {
+                overlayChatSound.checked = true;
+            } else {
+                overlayChatSound.checked = false;
+            }
+        });
+
+        // ---------- music  ----------
+        let player;
+        let playerSiap = false;
+        let playlist = [];
+        let lastNavAction = null; // melacak 'next' atau 'prev'
+
+        const playlistListEl = document.getElementById('playlistList');
+        const playlistCountEl = document.getElementById('playlistCount');
+
+        // Membuat elemen <li> untuk setiap lagu
+        function createSongElement(song, index) {
+            const li = document.createElement('li');
+            li.className = 'playlist-item' + (index === 0 ? ' is-playing' : '');
+            // Kunci unik untuk melacak posisi elemen saat animasi FLIP
+            li.dataset.key = `${song.videoId || ''}_${song.title}_${song.timestamp}`;
+
+            const info = document.createElement('div');
+            info.className = 'song-info';
+
+            const titleEl = document.createElement('div');
+            titleEl.className = 'song-title';
+            titleEl.textContent = song.title || 'Tanpa Judul';
+            titleEl.title = song.title || '';
+
+            const timeEl = document.createElement('div');
+            timeEl.className = 'song-time';
+            timeEl.textContent = song.timestamp || '';
+
+            info.appendChild(titleEl);
+            info.appendChild(timeEl);
+
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'btn-del-song';
+            delBtn.title = 'Hapus lagu';
+            delBtn.textContent = '×';
+            delBtn.onclick = function () {
+                handleDeleteSong(index, song, li);
+            };
+
+            li.appendChild(info);
+            li.appendChild(delBtn);
+            return li;
+        }
+
+        // Render playlist dengan deteksi arah animasi (init | next | prev | append)
+        function renderPlaylist(mode = 'init', ) {
+            playlistCountEl.textContent = `${playlist.length} lagu`;
+
+            if (playlist.length === 0) {
+                playlistListEl.innerHTML = '<li class="playlist-empty">Belum ada lagu di playlist</li>';
+                return;
+            }
+
+            // Mode tambah lagu baru di paling bawah
+            if (mode === 'append') {
+                const emptyEl = playlistListEl.querySelector('.playlist-empty');
+                if (emptyEl) emptyEl.remove();
+
+                const newIndex = playlist.length - 1;
+                const newEl = createSongElement(playlist[newIndex], newIndex);
+                newEl.classList.add('anim-enter-bottom');
+                playlistListEl.appendChild(newEl);
+                return;
+            }
+
+            // 1. FIRST: Rekam posisi awal semua item yang sedang tampil
+            const listRect = playlistListEl.getBoundingClientRect();
+            const oldElements = Array.from(playlistListEl.querySelectorAll('.playlist-item'));
+            const firstPositions = new Map();
+
+            oldElements.forEach(el => {
+                firstPositions.set(el.dataset.key, el.getBoundingClientRect());
+            });
+
+            // Jika mode 'next', buat kloningan item teratas untuk animasi fade-out di tempat
+            let exitGhost = null;
+            if (mode === 'next' && oldElements.length > 0) {
+                const topEl = oldElements[0];
+                const topRect = topEl.getBoundingClientRect();
+                exitGhost = topEl.cloneNode(true);
+                exitGhost.style.position = 'absolute';
+                exitGhost.style.top = `${topRect.top - listRect.top + playlistListEl.scrollTop}px`;
+                exitGhost.style.left = '0';
+                exitGhost.style.right = '4px';
+                exitGhost.style.margin = '0';
+            }
+
+            // 2. LAST: Render ulang DOM sesuai array playlist terbaru
+            playlistListEl.innerHTML = '';
+            const newElements = [];
+
+            playlist.forEach((song, idx) => {
+                const el = createSongElement(song, idx);
+                playlistListEl.appendChild(el);
+                newElements.push(el);
+            });
+
+            if (exitGhost) {
+                playlistListEl.appendChild(exitGhost);
+                requestAnimationFrame(() => {
+                    exitGhost.classList.add('playlist-ghost-exit');
+                    setTimeout(() => exitGhost.remove(), 330);
+                });
+            }
+
+            // 3. INVERT & PLAY: Geser mulus item lama ke posisi barunya, fade-in item baru
+            newElements.forEach((el, idx) => {
+                const oldRect = firstPositions.get(el.dataset.key);
+                if (oldRect) {
+                    const newRect = el.getBoundingClientRect();
+                    const deltaY = oldRect.top - newRect.top;
+                    if (deltaY !== 0) {
+                        el.style.transform = `translateY(${deltaY}px)`;
+                        el.style.transition = 'none';
+                        requestAnimationFrame(() => {
+                            el.style.transition = 'transform 0.35s cubic-bezier(0.22, 1, 0.36, 1)';
+                            el.style.transform = '';
+                        });
+                    }
+                } else if (mode === 'prev' && idx === 0) {
+                    // Lagu baru muncul di posisi paling atas saat Prev
+                    el.classList.add('anim-enter-top');
+                }
+            });
+        }
+
+        // Hapus lagu dari UI dengan fade-out & item bawah naik ke atas
+        function handleDeleteSong(index, song, liElement) {
+            const listRect = playlistListEl.getBoundingClientRect();
+            const itemRect = liElement.getBoundingClientRect();
+
+            // Buat ghost untuk animasi fade menghilang
+            const ghost = liElement.cloneNode(true);
+            ghost.style.position = 'absolute';
+            ghost.style.top = `${itemRect.top - listRect.top + playlistListEl.scrollTop}px`;
+            ghost.style.left = '0';
+            ghost.style.right = '4px';
+            ghost.style.margin = '0';
+
+            // Hapus dari array lokal & re-render agar item bawah naik mulus via FLIP
+            playlist.splice(index, 1);
+            renderPlaylist('delete');
+
+            playlistListEl.appendChild(ghost);
+            requestAnimationFrame(() => {
+                ghost.classList.add('playlist-ghost-exit');
+                setTimeout(() => ghost.remove(), 330);
+            });
+
+            // TODO: Tambahkan logika backend Anda untuk menghapus lagu di bawah ini
+            // Contoh: socket.emit('removeSong', { index, videoId: song.videoId });
+        }
+
+        // Play lagu pertama saat load awal
+        socket.on('playlist', function (data) {
+            playlist = data || [];
+            renderPlaylist('init');
+            if (playlist.length > 0) {
+                putarLagu(playlist[0].videoId);
+            }
+        });
+
+        // Lagu baru masuk -> push & tampil di paling bawah
+        socket.on('newSong', function (data) {
+            playlist.push(data);
+            const metaDataSong = data
+            renderPlaylist('append');
+            console.log('new song added');
+        });
+
+        // Update keseluruhan playlist saat Next atau Prev
+        socket.on('playNext', function (val) {
+            if (val && Array.isArray(val)) {
+                // Deteksi otomatis apakah ini perpindahan 'prev' atau 'next'
+                let direction = lastNavAction || 'next';
+                if (!lastNavAction && playlist.length > 0 && val.length > 1) {
+                    const prevTopKey = `${playlist[0].videoId || ''}_${playlist[0].title}_${playlist[0].timestamp}`;
+                    const secondNewKey = `${val[1].videoId || ''}_${val[1].title}_${val[1].timestamp}`;
+                    if (prevTopKey === secondNewKey) {
+                        direction = 'prev';
+                    }
+                }
+                lastNavAction = null;
+
+                if (playerSiap) player.stopVideo();
+                playlist = val;
+                renderPlaylist(direction);
+
+                if (playlist.length > 0) {
+                    putarLagu(playlist[0].videoId);
+                }
+            }
+        });
+
+        function playNext() {
+            if (playlist.length > 1) {
+                lastNavAction = 'next';
+                socket.emit('nextSong', true);
+            }
+        }
+
+        function playPrev() {
+            lastNavAction = 'prev';
+            socket.emit('prevSong', true);
+        }
+
+        // 2. Fungsi ini otomatis dipanggil oleh YouTube saat script API selesai dimuat
+        function onYouTubeIframeAPIReady() {
+            player = new YT.Player('yt-player', {
+                height: '100%', // bisa diubah jadi '0' jika ingin disembunyikan
+                width: '100%',  // bisa diubah jadi '0' jika ingin disembunyikan
+                videoId: '',   // kosongkan di awal agar tidak langsung memutar apa pun
+                playerVars: {
+                    autoplay: 1,
+                    controls: 1
+                },
+                events: {
+                    onReady: () => {
+                        playerSiap = true;
+                        console.log('Player YouTube siap!');
+                    },
+                    onStateChange: (event) => {
+                        // YT.PlayerState.ENDED bernilai 0 (artinya lagu sudah selesai)
+                        if (event.data === YT.PlayerState.ENDED) {
+                            // console.log('Lagu selesai! Lanjut putar antrean berikutnya...');
+                            playNext();
+                        }
+                    }
+                }
+            });
+        }
+
+        // 3. Fungsi untuk memutar lagu berdasarkan videoId dari server
+        function putarLagu(videoId) {
+            if (!playerSiap) {
+                console.log('Player belum siap, tunggu sebentar...');
+                return;
+            }
+            player.loadVideoById(videoId);
+        }
+
+        // 4. Fungsi kontrol tambahan (opsional)
+        function stopLagu() {
+            if (playerSiap) player.stopVideo();
+            socket.emit('stopSong', true);
+        }
+
+        function createMessage(raw) {
+            const item = document.createElement('li');
+            const match = raw.match(pattern);
+
+            if (!match) {
+                item.className = 'msg system';
+                item.textContent = raw;
+                return item;
+            }
+
+            const platform = match[1];
+            const user = match[2];
+            const text = match[3];
+
+            item.className = 'msg';
+
+            const head = document.createElement('div');
+            head.className = 'msg-head';
+
+            const tag = document.createElement('span');
+            tag.className = 'tag ' + platform.toLowerCase().replace(/[^a-z0-9]/g, '');
+            tag.textContent = platform;
+
+            const userEl = document.createElement('span');
+            userEl.className = 'user';
+            userEl.textContent = user;
+
+            head.appendChild(tag);
+            head.appendChild(userEl);
+
+            const body = document.createElement('div');
+            body.className = 'text';
+            body.textContent = text;
+
+            item.appendChild(head);
+            item.appendChild(body);
+            return item;
+        }
+
+        function addMessage(raw) {
+            const nearBottom =
+                window.innerHeight + window.scrollY >= document.body.scrollHeight - 120;
+
+            const empty = document.getElementById('empty');
+            if (empty) empty.remove();
+
+            messages.appendChild(createMessage(raw));
+
+            while (messages.children.length > MAX_MESSAGES) {
+                messages.removeChild(messages.firstChild);
+            }
+
+            if (nearBottom) {
+                window.scrollTo(0, document.body.scrollHeight);
+            }
+        }
+
+        function updateYtQueue(val) {
+            const queue = document.getElementById('ytQueue');
+            queue.innerHTML = val;
+        }
+
+        function updateTiktokQueue(val) {
+            const queue = document.getElementById('ttQueue');
+            queue.innerHTML = val;
+        }
+
+        function logout() {
+            window.location.replace("/logout");
+        }
+
+        function togglePanel(side, forceState) {
+            const panel = document.getElementById(side === 'left' ? 'leftPanel' : 'rightPanel');
+            const btn = document.getElementById(side === 'left' ? 'btnToggleLeft' : 'btnToggleRight');
+
+            const shouldOpen = typeof forceState === 'boolean'
+                ? forceState
+                : panel.classList.contains('closed');
+
+            panel.classList.toggle('closed', !shouldOpen);
+            btn.classList.toggle('active', shouldOpen);
+        }
+
+        const overlayChatSound = document.getElementById('overlayChatSound');
+
+        overlayChatSound.addEventListener('change', function () {
+            const isActive = this.checked; // true (On) atau false (Off)
+
+            if (isActive) {
+                // Contoh kirim status ke server via socket.io:
+                socket.emit('overlayChatSound', true);
+            } else {
+                socket.emit('overlayChatSound', false);
+            }
+        });
+    </script>
+</body>
+</html>
