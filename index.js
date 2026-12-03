@@ -19,8 +19,11 @@ let usingYoutube = false;
 let usingTiktok = false;
 let youtubeStatus = null;
 let tiktokStatus = null;
+let ytId = null;
+let ttId = null;
 
 let useChatOverlaySound = false;
+let useMusicRequest = false;
 
 // playlist music
 let isPlayingSong = false;
@@ -57,6 +60,7 @@ app.post('/setup', async (req, res) => {
             tiktokStatus = 'connecting';
             tiktokHandler = startTikTok(tiktokId, emitChat, emitTiktokQueue, emitTiktokConn);
             usingTiktok = true;
+            ttId = tiktokId;
         }
     }
     
@@ -68,6 +72,7 @@ app.post('/setup', async (req, res) => {
             youtubeStatus = 'connecting';
             youtubeHandler = await startYouTube(youtubeId, emitChat, emitYtQueue, emitYtConn);
             usingYoutube = true;
+            ytId = youtubeId;
         }
     }
     isStarted = true;
@@ -75,21 +80,11 @@ app.post('/setup', async (req, res) => {
 })
 
 app.get('/logout', (req, res) => {
-    if(youtubeHandler){
-        youtubeHandler.stop();
-        youtubeHandler = null;
-    }
-    if (tiktokHandler) {
-        tiktokHandler.stop();
-        tiktokHandler = null;
-    }
+    disableYoutube();
+    disableTiktok();
+    
     isStarted = false;
     chatHistory = [];
-    usingTiktok = false;
-    usingYoutube = false;
-
-    youtubeStatus = null;
-    tiktokStatus = null;
 
     playlist = [];
     playedSongs = [];
@@ -113,7 +108,7 @@ app.get('/overlay/musik', (req, res) => {
 })
 
 app.get('/overlay/playlist', (req, res) => {
-    res.sendFile(__dirname + '/src/overlay/playlist.html');
+    res.sendFile(__dirname + '/src/overlay/playlist2.html');
 })
 // ============= end overlay ============= 
 
@@ -174,10 +169,31 @@ io.on('connection', (socket) => {
         }
     });
 
+    socket.on('noPlaylist', (val) => {
+        if(val){
+            // trigger overlay playlist
+            io.emit('noSongTrigger', true);
+        }
+    });
+
+    socket.on('reconnectYoutube', (val) => {
+        reconnectYoutube();
+    });
+    
+    socket.on('reconnectTiktok', (val) => {
+        reconnectTiktok();
+    });
+
     io.emit('enableSound', useChatOverlaySound);
     socket.on('overlayChatSound', (val) => {
         useChatOverlaySound = val;
         io.emit('enableSound', useChatOverlaySound);
+    });
+
+    io.emit('enableMusicRequest', useMusicRequest);
+    socket.on('musicRequest', (val) => {
+        useMusicRequest = val;
+        io.emit('enableMusicRequest', useMusicRequest);
     });
 });
 
@@ -204,18 +220,55 @@ async function emitChat(platform, user, msg) {
     }
 
     if (msg.toLowerCase().includes("musik!")) {
-        const rawTittle = msg;
-        const judulLagu = rawTittle.replace(/^musik!\s*/i, '');
-        let videoData = await searchVideoId(judulLagu, emitChat);
-        if(videoData){
-            playlist.push(videoData);
-            if(!isPlayingSong){
-                io.emit('playlist', playlist);
-                isPlayingSong = true;
-            }else{
-                io.emit('newSong', videoData);
+        if(useMusicRequest){
+            const rawTittle = msg;
+            const judulLagu = rawTittle.replace(/^musik!\s*/i, '');
+            let videoData = await searchVideoId(judulLagu, emitChat);
+            if(videoData){
+                playlist.push(videoData);
+                if(!isPlayingSong){
+                    io.emit('playlist', playlist);
+                    isPlayingSong = true;
+                }else{
+                    io.emit('newSong', videoData);
+                }
             }
+        }else{
+            io.emit('chat message', '[Website] | Admin : Maaf fitur request lagu sedang di non-aktifkan');
         }
+    }
+}
+
+async function reconnectYoutube(){
+    disableYoutube();
+    youtubeStatus = 'connecting';
+    emitYtConn(youtubeStatus);
+    youtubeHandler = await startYouTube(ytId, emitChat, emitYtQueue, emitYtConn);
+    usingYoutube = true;
+}
+
+function reconnectTiktok(){
+    tiktokStatus = 'connecting';
+    emitTiktokConn(tiktokStatus);
+    tiktokHandler = startTikTok(ttId, emitChat, emitTiktokQueue, emitTiktokConn);
+    usingTiktok = true;
+}
+
+function disableYoutube(){
+    if(youtubeHandler){
+        youtubeHandler.stop();
+        youtubeHandler = null;
+        usingYoutube = false;
+        youtubeStatus = null;
+    }
+}
+
+function disableTiktok(){
+    if (tiktokHandler) {
+        tiktokHandler.stop();
+        tiktokHandler = null;
+        usingTiktok = false;
+        tiktokStatus = null;
     }
 }
 

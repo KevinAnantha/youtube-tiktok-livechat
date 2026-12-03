@@ -49,16 +49,16 @@
         <div class="setting-row">
             <span class="setting-label">Enable Chat Overlay Notification</span>
             <label class="switch">
-                <input type="checkbox" id="overlayChatSound" aria-label="Setting A">
+                <input type="checkbox" id="overlayChatSound" aria-label="Chat Overlay Notification">
                 <span class="slider"></span>
             </label>
         </div>
 
         <!-- Baris Setting A -->
         <div class="setting-row">
-            <span class="setting-label">Setting A</span>
+            <span class="setting-label">Request Musik</span>
             <label class="switch">
-                <input type="checkbox" id="settingA" aria-label="Setting A">
+                <input type="checkbox" id="musicRequest" aria-label="Request Musik">
                 <span class="slider"></span>
             </label>
         </div>
@@ -79,12 +79,12 @@
                         <span>YT Queue :</span>
                         <span id="ytQueue">0</span>
                     </div>
-                    <div class="hidden status" id="ttStatus">
+                    <div style="cursor: pointer !important;" class="hidden status" onclick="reconnectTiktok()" id="ttStatus">
                         <span class="status-dot"></span>
                         <span>TT :</span>
                         <span id="ttStatusText">Terputus</span>
                     </div>
-                    <div class="hidden status" id="ytStatus">
+                    <div style="cursor: pointer !important;" class="hidden status" onclick="reconnectYoutube()" id="ytStatus">
                         <span class="status-dot"></span>
                         <span>YT :</span>
                         <span id="ytStatusText">Terputus</span>
@@ -145,11 +145,13 @@
 
         const ytQueueWrap = document.getElementById('ytQueueWrap');
 
+        let tiktokError = false;
         const ytStatus = document.getElementById('ytStatus');
         const ytStatusText = document.getElementById('ytStatusText');
 
         const ttQueueWrap = document.getElementById('ttQueueWrap');
 
+        let youtubeError = false;
         const ttStatus = document.getElementById('ttStatus');
         const ttStatusText = document.getElementById('ttStatusText');
 
@@ -186,6 +188,7 @@
         // ---------- update youtube status ----------
         socket.on('youtube connection', function (val) {
             if (val == 'connected') {
+                youtubeError = false;
                 ytQueueWrap.classList.remove("hidden");
                 ytStatus.classList.remove("status");
                 ytStatus.classList.remove("status_off");
@@ -195,6 +198,7 @@
                 ytStatusText.innerHTML = "Online";
                 ytStatus.classList.add("online");
             } else if (val == "error") {
+                youtubeError = true;
                 ytStatus.classList.remove("status");
                 ytStatus.classList.remove("status_on");
                 ytStatus.classList.remove("hidden");
@@ -203,6 +207,7 @@
                 ytStatusText.innerHTML = "Error";
                 ytStatus.classList.remove("online");
             } else if (val == 'connecting') {
+                youtubeError = false;
                 ytStatus.classList.remove("status_on");
                 ytStatus.classList.remove("status_off");
                 ytStatus.classList.remove("hidden");
@@ -216,6 +221,7 @@
         // ---------- update tiktok status ----------
         socket.on('tiktok connection', function (val) {
             if (val == 'connected') {
+                tiktokError = false;
                 ttStatus.classList.toggle('show', true);
                 ttStatusText.innerHTML = "Online";
                 ttQueueWrap.classList.remove("hidden");
@@ -225,6 +231,7 @@
                 ttStatus.classList.add("status_on");
                 ttStatus.classList.add('online');
             } else if (val == "error") {
+                tiktokError = true;
                 ttStatus.classList.remove("status_on");
                 ttStatus.classList.remove("status");
                 ttStatus.classList.remove("hidden");
@@ -233,6 +240,7 @@
                 ttStatusText.innerHTML = "Error";
                 ttStatus.classList.remove('online');
             } else if (val == 'connecting') {
+                tiktokError = false;
                 ttStatus.classList.remove("status_on");
                 ttStatus.classList.remove("status_off");
                 ttStatus.classList.remove("hidden");
@@ -269,6 +277,16 @@
                 overlayChatSound.checked = true;
             } else {
                 overlayChatSound.checked = false;
+            }
+        });
+
+        // ---------- state chat request music  ----------
+
+        socket.on('enableMusicRequest', function (val) {
+            if (val) {
+                musicRequest.checked = true;
+            } else {
+                musicRequest.checked = false;
             }
         });
 
@@ -501,13 +519,20 @@
         // trigger stop current song
         socket.on('stopSongTrigger', function (val) {
             if(val){
-                stopLagu();
+                if (playerSiap) player.stopVideo();
             }
+        });
+
+        // Tidak ada lagu lagi -> kosongkan daftar playlist
+        socket.on('noSongTrigger', function () {
+            lastNavAction = null;
+            playlist = [];
+            renderPlaylist('init');
         });
 
         // Update keseluruhan playlist saat Next atau Prev
         socket.on('playNext', function (data) {
-            console.log('[playNext] data mentah dari server:', data);
+            
             const val = normalizePlaylist(data);
 
             // Deteksi otomatis apakah ini perpindahan 'prev' atau 'next'
@@ -525,14 +550,14 @@
 
             if (playlist.length > 0) {
                 putarLagu(playlist[0].videoId);
+            }else{
+                socket.emit('noPlaylist', true);
             }
         });
 
         function playNext() {
-            if (playlist.length > 1) {
-                lastNavAction = 'next';
-                socket.emit('nextSong', true);
-            }
+            lastNavAction = 'next';
+            socket.emit('nextSong', true);
         }
 
         function playPrev() {
@@ -655,6 +680,17 @@
             queue.innerHTML = val;
         }
 
+        function reconnectYoutube(){
+            if(youtubeError){
+                socket.emit('reconnectYoutube', true);
+            }
+        }
+        function reconnectTiktok(){
+            if(tiktokError){
+                socket.emit('reconnectTiktok', true);
+            }
+        }
+
         function logout() {
             window.location.replace("/logout");
         }
@@ -671,7 +707,7 @@
             btn.classList.toggle('active', shouldOpen);
         }
 
-        const overlayChatSound = document.getElementById('overlayChatSound');
+        let overlayChatSound = document.getElementById('overlayChatSound');
 
         overlayChatSound.addEventListener('change', function () {
             const isActive = this.checked; // true (On) atau false (Off)
@@ -681,6 +717,18 @@
                 socket.emit('overlayChatSound', true);
             } else {
                 socket.emit('overlayChatSound', false);
+            }
+        });
+
+        let musicRequest = document.getElementById('musicRequest');
+        musicRequest.addEventListener('change', function () {
+            const isActive = this.checked; // true (On) atau false (Off)
+
+            if (isActive) {
+                // Contoh kirim status ke server via socket.io:
+                socket.emit('musicRequest', true);
+            } else {
+                socket.emit('musicRequest', false);
             }
         });
     </script>
