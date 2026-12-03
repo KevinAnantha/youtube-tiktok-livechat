@@ -134,7 +134,7 @@ io.on('connection', (socket) => {
     });
 
     socket.on('nextSong', (val) => {
-        if(val){
+        if(val && playlist.length > 0){
             // hapus lagu selesai dan pindahkan ke playedSongs
             const finished = playlist.shift();
             playedSongs.push(finished);
@@ -149,6 +149,7 @@ io.on('connection', (socket) => {
             // pindah lagu played ke playlist
             const lastPlayedSong = playedSongs.pop();
             playlist.unshift(lastPlayedSong);
+            // isPlayingSong = true;
             io.emit('playNext', playlist);
             // trigger overlay playlist
             io.emit('prevSongTrigger', true);

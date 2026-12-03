@@ -494,7 +494,6 @@
 
         // Play lagu pertama saat load awal
         socket.on('playlist', function (data) {
-            console.log('[playlist] data mentah dari server:', data); // cek bentuk data asli di DevTools
             playlist = normalizePlaylist(data);
             renderPlaylist('init');
             if (playlist.length > 0) {
@@ -504,9 +503,12 @@
 
         // Lagu baru masuk -> push & tampil di paling bawah
         socket.on('newSong', function (data) {
-            console.log('[newSong] data mentah dari server:', data);
             playlist.push(normalizeSong(data));
             renderPlaylist('append');
+            if(noSong){
+                putarLagu(playlist[0].videoId);
+                noSong = false;
+            }
         });
 
         // trigger play current song
@@ -524,14 +526,17 @@
         });
 
         // Tidak ada lagu lagi -> kosongkan daftar playlist
+        let noSong = false;
         socket.on('noSongTrigger', function () {
             lastNavAction = null;
             playlist = [];
             renderPlaylist('init');
+            noSong = true;
         });
 
         // Update keseluruhan playlist saat Next atau Prev
         socket.on('playNext', function (data) {
+            noSong = false;
             
             const val = normalizePlaylist(data);
 
