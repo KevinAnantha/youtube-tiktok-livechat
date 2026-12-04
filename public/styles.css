@@ -10,6 +10,7 @@
     --forest: #6b9a78;      /* status terhubung */
     --off: #d6d2c6;         /* netral */
     --danger: #a8452f;      /* status terputus */
+    --gold: #FFD700;        /* gold */
 }
 
 * { box-sizing: border-box; }
@@ -364,6 +365,16 @@ h1 {
     background: transparent;
     border-style: dashed;
     box-shadow: none;
+}
+
+/* gift tiktok */
+.msg.tiktokGift {
+    padding: 10px 14px 12px;
+    background: var(--gold);
+    border: 2px solid var(--ink);
+    border-radius: 12px;
+    box-shadow: 3px 3px 0 var(--ink);
+    animation: pop 0.2s ease-out;
 }
 
 #empty {
@@ -753,4 +764,12 @@ h1 {
 .setting-row.logout-row:active {
     transform: translate(2px, 2px);
     box-shadow: 1px 1px 0 var(--ink);
+}
+
+.gift-icon {
+    width: 28px;
+    height: 28px;
+    margin-left: 6px;
+    vertical-align: middle;
+    object-fit: contain;
 }

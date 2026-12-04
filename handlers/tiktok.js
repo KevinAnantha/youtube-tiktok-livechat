@@ -1,11 +1,13 @@
 const { TikTokLiveConnection, WebcastEvent } = require('tiktok-live-connector');
 
-function startTikTok(username, emitChat, emitTiktokQueue, emitTiktokConn) {
+function startTikTok(username, emitChat, emitTiktokQueue, emitTiktokConn, emitTiktokDiamond) {
     const connection = new TikTokLiveConnection(username, {});
     let stopped = false; // penanda: handler ini sudah dihentikan
     let isProcessing = false;
     let messageQueue = [];
     let timer = null;
+
+    let totalDiamond = 0;
 
     function processQueue(){
         if (stopped || isProcessing || messageQueue.length === 0) {
@@ -14,10 +16,13 @@ function startTikTok(username, emitChat, emitTiktokQueue, emitTiktokConn) {
 
         isProcessing = true;
 
-        const { username, comment } = messageQueue.shift();
+        const { username, comment, icon, diamond } = messageQueue.shift();
 
-        emitChat('TikTok', "@"+username, comment);
+        emitChat('TikTok', "@"+username, comment, icon);
         emitTiktokQueue(messageQueue.length);
+        if(diamond){
+            emitTiktokDiamond(diamond);
+        }
 
         const interval = getDynamicInterval(messageQueue.length);
 
@@ -47,13 +52,18 @@ function startTikTok(username, emitChat, emitTiktokQueue, emitTiktokConn) {
         if (stopped) return;
         const username = data.user?.displayId;
         const comment = data.content;
-        messageQueue.push({ username, comment });
+        messageQueue.push({ username, comment, icon: false, diamond : false });
         processQueue();
     });
 
     connection.on(WebcastEvent.GIFT, data => {
         if (stopped) return;
-        emitChat('TikTok', data.user?.displayId, 'Sending Gift');
+        const comment = data.common.describe;
+        const icon = data.gift.icon.urlList[0];
+        const username = data.user?.displayId;
+        const diamond = data.gift.diamondCount;
+        messageQueue.push({ username, comment, icon, diamond});
+        processQueue();
     });
 
     function stop() {

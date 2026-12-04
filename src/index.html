@@ -78,6 +78,11 @@
                         <span>TT Queue :</span>
                         <span id="ttQueue">0</span>
                     </div>
+                    <div id="ttDiamondWrap" class="status queue hidden">
+                        <span class="status-dot"></span>
+                        <span>TT Est Diamond :</span>
+                        <span id="ttDiamond">0</span>
+                    </div>
                     <div id="ytQueueWrap" class="status queue hidden">
                         <span class="status-dot"></span>
                         <span>YT Queue :</span>
@@ -154,6 +159,7 @@
         const ytStatusText = document.getElementById('ytStatusText');
 
         const ttQueueWrap = document.getElementById('ttQueueWrap');
+        const ttDiamondWrap = document.getElementById('ttDiamondWrap');
 
         let youtubeError = false;
         const ttStatus = document.getElementById('ttStatus');
@@ -185,8 +191,8 @@
         });
 
         // ---------- terima pesan ----------
-        socket.on('chat message', function (msg) {
-            addMessage(msg);
+        socket.on('chat message', function (msg, extra) {
+            addMessage(msg, extra);
         });
 
         // ---------- update youtube status ----------
@@ -229,6 +235,7 @@
                 ttStatus.classList.toggle('show', true);
                 ttStatusText.innerHTML = "Online";
                 ttQueueWrap.classList.remove("hidden");
+                ttDiamondWrap.classList.remove("hidden");
                 ttStatus.classList.remove("hidden");
                 ttStatus.classList.remove("status");
                 ttStatus.classList.remove("status_off");
@@ -273,6 +280,16 @@
                 ttQueueWrap.classList.remove("online");
             }
             updateTiktokQueue(val);
+        });
+
+        // ---------- update tiktok Diamond ----------
+        socket.on('tiktok diamond', function (val) {
+            if (val > 0) {
+                ttDiamondWrap.classList.add("online");
+            } else {
+                ttDiamondWrap.classList.remove("online");
+            }
+            updateTiktokDiamond(val);
         });
 
         // ---------- state chat overlay sound toggle  ----------
@@ -622,7 +639,35 @@
             socket.emit('stopSong', true);
         }
 
-        function createMessage(raw) {
+        // Hanya host di daftar ini yang boleh dimuat
+        const ALLOWED_IMAGE_HOSTS = ['tiktokcdn.com', 'tiktokcdn-us.com'];
+
+        function safeImageUrl(raw) {
+            try {
+                const u = new URL(raw);
+                if (u.protocol !== 'https:') return null;
+                const ok = ALLOWED_IMAGE_HOSTS.some(h => u.hostname === h || u.hostname.endsWith('.' + h));
+                return ok ? u.href : null;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function createGiftIcon(url) {
+            const src = safeImageUrl(url);
+            if (!src) return null;
+
+            const img = document.createElement('img');
+            img.className = 'gift-icon';
+            img.alt = 'gift';
+            img.loading = 'lazy';
+            img.referrerPolicy = 'no-referrer';
+            img.onerror = () => img.remove(); // gagal dimuat -> dibuang
+            img.src = src;
+            return img;
+        }
+
+        function createMessage(raw, extra) {
             const item = document.createElement('li');
             const match = raw.match(pattern);
 
@@ -637,6 +682,11 @@
             const text = match[3];
 
             item.className = 'msg';
+            if(extra){
+                item.className = 'msg ' + 'tiktokGift';
+            }else{
+                item.className = 'msg';
+            }
 
             const head = document.createElement('div');
             head.className = 'msg-head';
@@ -655,20 +705,24 @@
             const body = document.createElement('div');
             body.className = 'text';
             body.textContent = text;
+            if (extra) {
+                const icon = createGiftIcon(extra);
+                if (icon) body.appendChild(icon);
+            }
 
             item.appendChild(head);
             item.appendChild(body);
             return item;
         }
 
-        function addMessage(raw) {
+        function addMessage(raw, extra) {
             const nearBottom =
                 window.innerHeight + window.scrollY >= document.body.scrollHeight - 120;
 
             const empty = document.getElementById('empty');
             if (empty) empty.remove();
 
-            messages.appendChild(createMessage(raw));
+            messages.appendChild(createMessage(raw, extra));
 
             while (messages.children.length > MAX_MESSAGES) {
                 messages.removeChild(messages.firstChild);
@@ -681,12 +735,17 @@
 
         function updateYtQueue(val) {
             const queue = document.getElementById('ytQueue');
-            queue.innerHTML = val;
+            queue.textContent = val;
         }
 
         function updateTiktokQueue(val) {
             const queue = document.getElementById('ttQueue');
-            queue.innerHTML = val;
+            queue.textContent = val;
+        }
+
+        function updateTiktokDiamond(val) {
+            const queue = document.getElementById('ttDiamond');
+            queue.textContent = val;
         }
 
         function reconnectYoutube(){

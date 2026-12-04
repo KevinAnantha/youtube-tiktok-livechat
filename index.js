@@ -22,6 +22,8 @@ let tiktokStatus = null;
 let ytId = null;
 let ttId = null;
 
+let tiktokDiamond = 0;
+
 let useChatOverlaySound = false;
 let useMusicRequest = false;
 
@@ -58,7 +60,7 @@ app.post('/setup', async (req, res) => {
         }
         if (!isStarted) {
             tiktokStatus = 'connecting';
-            tiktokHandler = startTikTok(tiktokId, emitChat, emitTiktokQueue, emitTiktokConn);
+            tiktokHandler = startTikTok(tiktokId, emitChat, emitTiktokQueue, emitTiktokConn, emitTiktokDiamond);
             usingTiktok = true;
             ttId = tiktokId;
         }
@@ -85,6 +87,8 @@ app.get('/logout', (req, res) => {
     
     isStarted = false;
     chatHistory = [];
+
+    tiktokDiamond = 0;
 
     playlist = [];
     playedSongs = [];
@@ -114,7 +118,7 @@ app.get('/overlay/playlist', (req, res) => {
 
 io.on('connection', (socket) => {
     chatHistory.forEach((item) => {
-        socket.emit('chat message', item);
+        socket.emit('chat message', item.message, item.extra);
     });
 
     if(usingYoutube){
@@ -200,11 +204,11 @@ io.on('connection', (socket) => {
 
 let lastSpek = 0;
 
-async function emitChat(platform, user, msg) {
+async function emitChat(platform, user, msg, extra = null) {
     const message = `[${platform}] | ${user} : ${msg}`;
-    io.emit('chat message', message);
+    io.emit('chat message', message, extra);
 
-    chatHistory.push(message);
+    chatHistory.push({message, extra});
 
     // hapus chat diatas 200
     if(chatHistory.length >= 200){
@@ -235,7 +239,7 @@ async function emitChat(platform, user, msg) {
                 }
             }
         }else{
-            io.emit('chat message', '[Website] | Admin : Maaf fitur request lagu sedang di non-aktifkan');
+            io.emit('chat message', '[Website] | Admin : Maaf fitur request lagu sedang dinon-aktifkan');
         }
     }
 }
@@ -286,6 +290,10 @@ function emitYtConn(status){
 function emitTiktokConn(status){
     tiktokStatus = status;
     io.emit('tiktok connection', tiktokStatus);
+}
+function emitTiktokDiamond(val){
+    tiktokDiamond += val;
+    io.emit('tiktok diamond', tiktokDiamond);
 }
 server.listen(3003, () => {
     console.log('listening on *:3003');
