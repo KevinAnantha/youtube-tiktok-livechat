@@ -773,3 +773,18 @@ h1 {
     vertical-align: middle;
     object-fit: contain;
 }
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(0px); /* Opsional: efek naik tipis agar lebih hidup */
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.fade-in {
+    animation: fadeIn 0.5s ease-out forwards;
+}
