@@ -69,6 +69,63 @@
             osc.start(now);
             osc.stop(now + 0.25);
         }
+
+        function playGiftSound() {
+            // Mengaktifkan kembali AudioContext jika diblokir oleh kebijakan autoplay browser
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+
+            const now = audioCtx.currentTime;
+
+            // Pola arpeggio C Mayor (C6 - E6 - G6 - C7) untuk kesan meriah & spesial
+            const notes = [
+                { freq: 1046.50, start: 0.00, duration: 0.22, gain: 0.20 }, // C6
+                { freq: 1318.51, start: 0.07, duration: 0.22, gain: 0.22 }, // E6
+                { freq: 1567.98, start: 0.14, duration: 0.25, gain: 0.25 }, // G6
+                { freq: 2093.00, start: 0.21, duration: 0.45, gain: 0.28 }  // C7 (nada puncak dengan ekor lebih panjang)
+            ];
+
+            notes.forEach((note) => {
+                const startTime = now + note.start;
+                const endTime = startTime + note.duration;
+
+                // 1. Oscillator utama (sine) untuk nada dasar yang lembut dan jernih
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(note.freq, startTime);
+
+                gain.gain.setValueAtTime(0.001, startTime);
+                gain.gain.linearRampToValueAtTime(note.gain, startTime + 0.012);
+                gain.gain.exponentialRampToValueAtTime(0.001, endTime);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                osc.start(startTime);
+                osc.stop(endTime + 0.02);
+
+                // 2. Layer harmonik (triangle) 1 oktaf di atasnya untuk efek kilauan (sparkle)
+                const shimmerOsc = audioCtx.createOscillator();
+                const shimmerGain = audioCtx.createGain();
+                const shimmerEndTime = startTime + (note.duration * 0.85);
+
+                shimmerOsc.type = 'triangle';
+                shimmerOsc.frequency.setValueAtTime(note.freq * 2, startTime);
+
+                shimmerGain.gain.setValueAtTime(0.001, startTime);
+                shimmerGain.gain.linearRampToValueAtTime(note.gain * 0.18, startTime + 0.01);
+                shimmerGain.gain.exponentialRampToValueAtTime(0.001, shimmerEndTime);
+
+                shimmerOsc.connect(shimmerGain);
+                shimmerGain.connect(audioCtx.destination);
+
+                shimmerOsc.start(startTime);
+                shimmerOsc.stop(shimmerEndTime + 0.02);
+            });
+        }
         // --------------------------------------------------------
 
         // ---------- status koneksi ----------
@@ -88,7 +145,8 @@
         });
 
         // ---------- setting suara notif ----------
-        socket.on('enableSound', function (val) {
+        socket.on('enableOverlaySound', function (val) {
+            console.log(val);
             useSound = val;
         });
 
@@ -179,7 +237,11 @@
             if (empty) empty.remove();
 
             if(useSound){
-                playNotifSound();
+                if(extra){
+                    playGiftSound();
+                }else{
+                    playNotifSound();
+                }
             }
 
             messages.appendChild(createMessage(raw, extra));

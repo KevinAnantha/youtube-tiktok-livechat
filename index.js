@@ -25,6 +25,7 @@ let ttId = null;
 let tiktokDiamond = 0;
 
 let useChatOverlaySound = false;
+let useChatSound = false;
 let useMusicRequest = false;
 
 // playlist music
@@ -189,10 +190,16 @@ io.on('connection', (socket) => {
         reconnectTiktok();
     });
 
-    io.emit('enableSound', useChatOverlaySound);
+    io.emit('enableOverlaySound', useChatOverlaySound);
     socket.on('overlayChatSound', (val) => {
         useChatOverlaySound = val;
-        io.emit('enableSound', useChatOverlaySound);
+        io.emit('enableOverlaySound', useChatOverlaySound);
+    });
+
+    io.emit('enableSound', useChatSound);
+    socket.on('chatSound', (val) => {
+        useChatSound = val;
+        io.emit('enableSound', useChatSound);
     });
 
     io.emit('enableMusicRequest', useMusicRequest);

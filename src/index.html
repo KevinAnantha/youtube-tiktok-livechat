@@ -47,6 +47,15 @@
 
         <!-- Baris Setting A -->
         <div class="setting-row">
+            <span class="setting-label">Enable Chat Notification</span>
+            <label class="switch">
+                <input type="checkbox" id="chatSound" aria-label="Chat Overlay Notification">
+                <span class="slider"></span>
+            </label>
+        </div>
+
+        <!-- Baris Setting A -->
+        <div class="setting-row">
             <span class="setting-label">Enable Chat Overlay Notification</span>
             <label class="switch">
                 <input type="checkbox" id="overlayChatSound" aria-label="Chat Overlay Notification">
@@ -71,7 +80,7 @@
     <div class="wrap">
         <div class="bar" id="bar">
             <header>
-                <h1>Live Chat</h1>
+                <h1>YouTiL</h1>
                 <div class="status-wrap">
                     <div id="ttQueueWrap" class="status queue hidden">
                         <span class="status-dot"></span>
@@ -293,11 +302,23 @@
         });
 
         // ---------- state chat overlay sound toggle  ----------
-        socket.on('enableSound', function (val) {
+        socket.on('enableOverlaySound', function (val) {
             if (val) {
                 overlayChatSound.checked = true;
             } else {
                 overlayChatSound.checked = false;
+            }
+        });
+
+        // ---------- state chat sound toggle  ----------
+        let useSoundIndex = false;
+        socket.on('enableSound', function (val) {
+            if (val) {
+                useSoundIndex = true;
+                chatSound.checked = true;
+            } else {
+                useSoundIndex = false;
+                chatSound.checked = false;
             }
         });
 
@@ -722,6 +743,14 @@
             const empty = document.getElementById('empty');
             if (empty) empty.remove();
 
+            if(useSoundIndex){
+                if(extra){
+                    playGiftSound();
+                }else{
+                    playNotifSound();
+                }
+            }
+
             messages.appendChild(createMessage(raw, extra));
 
             while (messages.children.length > MAX_MESSAGES) {
@@ -783,6 +812,7 @@
         }
 
         let overlayChatSound = document.getElementById('overlayChatSound');
+        let chatSound = document.getElementById('chatSound');
 
         overlayChatSound.addEventListener('change', function () {
             const isActive = this.checked; // true (On) atau false (Off)
@@ -792,6 +822,17 @@
                 socket.emit('overlayChatSound', true);
             } else {
                 socket.emit('overlayChatSound', false);
+            }
+        });
+
+        chatSound.addEventListener('change', function () {
+            const isActive = this.checked; // true (On) atau false (Off)
+
+            if (isActive) {
+                // Contoh kirim status ke server via socket.io:
+                socket.emit('chatSound', true);
+            } else {
+                socket.emit('chatSound', false);
             }
         });
 
@@ -806,6 +847,95 @@
                 socket.emit('musicRequest', false);
             }
         });
+
+        // --- TAMBAHAN: Fungsi Suara Notifikasi (Web Audio API) ---
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        function playNotifSound() {
+            // Mengaktifkan kembali AudioContext jika diblokir oleh kebijakan autoplay browser
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+
+            // Tipe gelombang 'sine' menghasilkan suara yang lembut
+            osc.type = 'sine';
+            // Nada naik cepat dari C6 (1046 Hz) ke E6 (1318 Hz) seperti efek "ding-tong" lembut
+            osc.frequency.setValueAtTime(1046.5, now);
+            osc.frequency.exponentialRampToValueAtTime(1318.5, now + 0.08);
+
+            // Atur volume (0.25 agar tidak terlalu keras/mengagetkan)
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(0.25, now + 0.01);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            osc.start(now);
+            osc.stop(now + 0.25);
+        }
+
+        function playGiftSound() {
+            // Mengaktifkan kembali AudioContext jika diblokir oleh kebijakan autoplay browser
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+
+            const now = audioCtx.currentTime;
+
+            // Pola arpeggio C Mayor (C6 - E6 - G6 - C7) untuk kesan meriah & spesial
+            const notes = [
+                { freq: 1046.50, start: 0.00, duration: 0.22, gain: 0.20 }, // C6
+                { freq: 1318.51, start: 0.07, duration: 0.22, gain: 0.22 }, // E6
+                { freq: 1567.98, start: 0.14, duration: 0.25, gain: 0.25 }, // G6
+                { freq: 2093.00, start: 0.21, duration: 0.45, gain: 0.28 }  // C7 (nada puncak dengan ekor lebih panjang)
+            ];
+
+            notes.forEach((note) => {
+                const startTime = now + note.start;
+                const endTime = startTime + note.duration;
+
+                // 1. Oscillator utama (sine) untuk nada dasar yang lembut dan jernih
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(note.freq, startTime);
+
+                gain.gain.setValueAtTime(0.001, startTime);
+                gain.gain.linearRampToValueAtTime(note.gain, startTime + 0.012);
+                gain.gain.exponentialRampToValueAtTime(0.001, endTime);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                osc.start(startTime);
+                osc.stop(endTime + 0.02);
+
+                // 2. Layer harmonik (triangle) 1 oktaf di atasnya untuk efek kilauan (sparkle)
+                const shimmerOsc = audioCtx.createOscillator();
+                const shimmerGain = audioCtx.createGain();
+                const shimmerEndTime = startTime + (note.duration * 0.85);
+
+                shimmerOsc.type = 'triangle';
+                shimmerOsc.frequency.setValueAtTime(note.freq * 2, startTime);
+
+                shimmerGain.gain.setValueAtTime(0.001, startTime);
+                shimmerGain.gain.linearRampToValueAtTime(note.gain * 0.18, startTime + 0.01);
+                shimmerGain.gain.exponentialRampToValueAtTime(0.001, shimmerEndTime);
+
+                shimmerOsc.connect(shimmerGain);
+                shimmerGain.connect(audioCtx.destination);
+
+                shimmerOsc.start(startTime);
+                shimmerOsc.stop(shimmerEndTime + 0.02);
+            });
+        }
+
     </script>
 </body>
 </html>
