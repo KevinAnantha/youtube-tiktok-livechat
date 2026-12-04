@@ -733,3 +733,24 @@ h1 {
     opacity: 0 !important;
     transform: translateY(-10px) scale(0.97) !important;
 }
+
+.setting-row.logout-row {
+    justify-content: center;
+    text-decoration: none;
+    color: var(--ink);
+    background: #ff746d;
+    box-shadow: 3px 3px 0 var(--ink);
+    cursor: pointer;
+    transition: transform 0.1s, box-shadow 0.1s, background 0.15s;
+}
+
+.setting-row.logout-row:hover {
+    background: #f5625b;
+    transform: translate(-1px, -1px);
+    box-shadow: 4px 4px 0 var(--ink);
+}
+
+.setting-row.logout-row:active {
+    transform: translate(2px, 2px);
+    box-shadow: 1px 1px 0 var(--ink);
+}
