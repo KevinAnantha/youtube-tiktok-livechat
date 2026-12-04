@@ -23,6 +23,7 @@ let ytId = null;
 let ttId = null;
 
 let tiktokDiamond = 0;
+let tiktokViewers = 0;
 
 let useChatOverlaySound = false;
 let useChatSound = false;
@@ -61,7 +62,7 @@ app.post('/setup', async (req, res) => {
         }
         if (!isStarted) {
             tiktokStatus = 'connecting';
-            tiktokHandler = startTikTok(tiktokId, emitChat, emitTiktokQueue, emitTiktokConn, emitTiktokDiamond);
+            tiktokHandler = startTikTok(tiktokId, emitChat, emitTiktokQueue, emitTiktokConn, emitTiktokDiamond, emitTiktokViewers);
             usingTiktok = true;
             ttId = tiktokId;
         }
@@ -127,6 +128,7 @@ io.on('connection', (socket) => {
     }
     if(usingTiktok){
         socket.emit('tiktok connection', tiktokStatus);
+        socket.emit('tiktok viewers', tiktokViewers);
     }
 
     // kirim playlist untuk pertama
@@ -301,6 +303,10 @@ function emitTiktokConn(status){
 function emitTiktokDiamond(val){
     tiktokDiamond += val;
     io.emit('tiktok diamond', tiktokDiamond);
+}
+function emitTiktokViewers(val){
+    tiktokViewers = val;
+    io.emit('tiktok viewers', val);
 }
 server.listen(3003, () => {
     console.log('listening on *:3003');

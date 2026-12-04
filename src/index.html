@@ -92,6 +92,11 @@
                         <span>TT Est Diamond :</span>
                         <span id="ttDiamond">0</span>
                     </div>
+                    <div id="ttViewersWrap" class="status queue hidden">
+                        <span class="status-dot"></span>
+                        <span>TT Viewers :</span>
+                        <span id="ttViewers">0</span>
+                    </div>
                     <div id="ytQueueWrap" class="status queue hidden">
                         <span class="status-dot"></span>
                         <span>YT Queue :</span>
@@ -169,6 +174,7 @@
 
         const ttQueueWrap = document.getElementById('ttQueueWrap');
         const ttDiamondWrap = document.getElementById('ttDiamondWrap');
+        const ttViewersWrap = document.getElementById('ttViewersWrap');
 
         let youtubeError = false;
         const ttStatus = document.getElementById('ttStatus');
@@ -245,6 +251,7 @@
                 ttStatusText.innerHTML = "Online";
                 ttQueueWrap.classList.remove("hidden");
                 ttDiamondWrap.classList.remove("hidden");
+                ttViewersWrap.classList.remove("hidden");
                 ttStatus.classList.remove("hidden");
                 ttStatus.classList.remove("status");
                 ttStatus.classList.remove("status_off");
@@ -299,6 +306,16 @@
                 ttDiamondWrap.classList.remove("online");
             }
             updateTiktokDiamond(val);
+        });
+
+        // ---------- update tiktok Viewers ----------
+        socket.on('tiktok viewers', function (val) {
+            if (val > 0) {
+                ttViewersWrap.classList.add("online");
+            } else {
+                ttViewersWrap.classList.remove("online");
+            }
+            updateTiktokViewers(val);
         });
 
         // ---------- state chat overlay sound toggle  ----------
@@ -773,8 +790,15 @@
         }
 
         function updateTiktokDiamond(val) {
-            const queue = document.getElementById('ttDiamond');
-            queue.textContent = val;
+            const diamonds = document.getElementById('ttDiamond');
+            diamonds.textContent = val;
+        }
+
+        function updateTiktokViewers(val) {
+            const viewers = document.getElementById('ttViewers');
+            const bersih = Number(val.replace(/\D/g, ''));
+            const hasil = bersih.toLocaleString('id-ID');
+            viewers.textContent = hasil;
         }
 
         function reconnectYoutube(){

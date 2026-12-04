@@ -1,6 +1,6 @@
 const { TikTokLiveConnection, WebcastEvent } = require('tiktok-live-connector');
 
-function startTikTok(username, emitChat, emitTiktokQueue, emitTiktokConn, emitTiktokDiamond) {
+function startTikTok(username, emitChat, emitTiktokQueue, emitTiktokConn, emitTiktokDiamond, emitTiktokViewers) {
     const connection = new TikTokLiveConnection(username, {});
     let stopped = false; // penanda: handler ini sudah dihentikan
     let isProcessing = false;
@@ -64,6 +64,14 @@ function startTikTok(username, emitChat, emitTiktokQueue, emitTiktokConn, emitTi
         const diamond = data.gift.diamondCount;
         messageQueue.push({ username, comment, icon, diamond});
         processQueue();
+    });
+
+    connection.on(WebcastEvent.ROOM_USER, (event) => {
+        emitTiktokViewers(event.total);
+        // const topContributor = event.ranks[0];
+        // if (topContributor) {
+        //     console.log('Top contributor:', topContributor.user?.displayId, topContributor.score);
+        // }
     });
 
     function stop() {

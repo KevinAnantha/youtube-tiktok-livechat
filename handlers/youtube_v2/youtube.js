@@ -65,6 +65,7 @@ async function startYouTube(liveId, emitChat, emitYtQueue, emitYtConn){
     // Emit when an error occurs
     // err: Error or any
     liveChat.on("error", (err) => {
+        console.log(err);
         emitYtConn('error');
     })
 
