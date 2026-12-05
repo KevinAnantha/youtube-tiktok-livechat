@@ -46,6 +46,26 @@
             <button type="button" class="side-close" onclick="togglePanel('right', false)" title="Tutup">×</button>
         </div>
 
+        <!-- Baris Setting Input Text + Toggle -->
+        <div class="setting-row">
+            <span class="setting-label">YT Live Id</span>
+            <input type="text" id="youtubeIdInput" class="setting-input" placeholder="Youtube livestream id">
+            <label class="switch">
+                <input type="checkbox" onclick="youtubeToggleAction(this)" id="youtubeToggle" aria-label="input tiktok id">
+                <span class="slider"></span>
+            </label>
+        </div>
+
+        <!-- Baris Setting Input Text + Toggle -->
+        <div class="setting-row">
+            <span class="setting-label">TT Live Id</span>
+            <input type="text" id="tiktokIdInput" class="setting-input" placeholder="Tiktok livestream id">
+            <label class="switch">
+                <input type="checkbox" onclick="tiktokToggleAction(this)" id="tiktokToggle" aria-label="input tiktok id">
+                <span class="slider"></span>
+            </label>
+        </div>
+
         <!-- Baris Setting A -->
         <div class="setting-row">
             <span class="setting-label">Enable Chat Notification</span>
@@ -66,16 +86,21 @@
 
         <!-- Baris Setting A -->
         <div class="setting-row">
-            <span class="setting-label">Request Musik</span>
+            <span class="setting-label">Music Request</span>
             <label class="switch">
                 <input type="checkbox" id="musicRequest" aria-label="Request Musik">
                 <span class="slider"></span>
             </label>
         </div>
 
-        <a onclick="logout()" class="setting-row logout-row">
-            <span class="setting-label">Logout</span>
-        </a>
+        <div class="action-row">
+            <button onclick="resetChat()" type="button" class="btn-action reset-chat">
+                Clear All Chat
+            </button>
+            <a onclick="logout()" class="btn-action logout-btn">
+                Logout
+            </a>
+        </div>
     </aside>
 
     <div class="wrap">
@@ -141,24 +166,6 @@
         const bar = document.getElementById('bar');
         const queues = document.querySelectorAll('.queue');
 
-        function updateBar() {
-            const isScrolled = window.scrollY > 20;
-            const isMobile = window.matchMedia('(max-width: 768px)').matches;
-
-            bar.classList.toggle('scrolled', isScrolled);
-            document.body.classList.toggle('has-scrolled', isScrolled);
-
-            queues.forEach(queue => {
-                queue.classList.toggle('scrolled', isScrolled && !isMobile);
-            });
-        }
-
-        window.addEventListener('scroll', updateBar, { passive: true });
-        window.addEventListener('resize', updateBar);
-
-        updateBar();
-    </script>
-    <script>
         const socket = io();
 
         const form = document.getElementById('form');
@@ -177,6 +184,12 @@
         const ttDiamondWrap = document.getElementById('ttDiamondWrap');
         const ttViewersWrap = document.getElementById('ttViewersWrap');
 
+        const tiktokIdInput = document.getElementById('tiktokIdInput'); 
+        const tiktokToggle = document.getElementById('tiktokToggle');
+
+        const youtubeIdInput = document.getElementById('youtubeIdInput'); 
+        const youtubeToggle = document.getElementById('youtubeToggle'); 
+
         let youtubeError = false;
         const ttStatus = document.getElementById('ttStatus');
         const ttStatusText = document.getElementById('ttStatusText');
@@ -186,6 +199,71 @@
         // cocokkan format: [Platform] | User : isi pesan
         const pattern = /^\[(.+?)\]\s*\|\s*(.+?)\s*:\s*([\s\S]*)$/;
 
+        let isYtConnected = false;
+        let isTtConnected = false;
+        let queueFadeTimeout = null;
+
+        function updateBar() {
+            // True jika posisi masih di paling atas (scrollY <= 20), False jika sudah di-scroll ke bawah
+            const isAtTop = window.scrollY <= 20;
+            const isScrolled = !isAtTop;
+            const isMobile = window.matchMedia('(max-width: 768px)').matches;
+
+            bar.classList.toggle('scrolled', isScrolled);
+            document.body.classList.toggle('has-scrolled', isScrolled);
+
+            queues.forEach(queue => {
+                queue.classList.toggle('scrolled', isScrolled && !isMobile);
+            });
+
+            if (isAtTop) {
+                // Posisi di paling atas: batalkan timer dan langsung sembunyikan semua queue
+                clearTimeout(queueFadeTimeout);
+                queueFadeTimeout = null;
+
+                [ytQueueWrap, ttQueueWrap, ttDiamondWrap, ttViewersWrap].forEach(el => {
+                    el.classList.add("hidden");
+                    el.classList.remove("fade-in");
+                });
+            } else {
+                // Posisi tidak di paling atas (sudah di-scroll): jalankan timer jika belum berjalan
+                if (!queueFadeTimeout) {
+                    queueFadeTimeout = setTimeout(function () {
+                        // Pastikan ulang saat timer selesai bahwa posisi memang masih tidak di atas
+                        if (window.scrollY > 20) {
+                            if (isYtConnected) {
+                                ytQueueWrap.classList.remove("hidden");
+                                ytQueueWrap.classList.add("fade-in");
+                            }
+                            if (isTtConnected) {
+                                [ttQueueWrap, ttDiamondWrap, ttViewersWrap].forEach(el => {
+                                    el.classList.remove("hidden");
+                                    el.classList.add("fade-in");
+                                });
+                            }
+                        }
+                        queueFadeTimeout = null;
+                    }, 1000);
+                }
+            }
+        }
+
+        window.addEventListener('scroll', updateBar, { passive: true });
+        window.addEventListener('resize', updateBar);
+        updateBar();
+
+        tiktokToggle.addEventListener('change', function () {
+            // Jika toggle ON (checked = true), input disabled (tidak bisa diedit)
+            // Jika toggle OFF (checked = false), input aktif (bisa diedit)
+            tiktokIdInput.disabled = this.checked;
+        });
+
+        youtubeToggle.addEventListener('change', function () {
+            // Jika toggle ON (checked = true), input disabled (tidak bisa diedit)
+            // Jika toggle OFF (checked = false), input aktif (bisa diedit)
+            youtubeIdInput.disabled = this.checked;
+        });
+        
         // ---------- kirim pesan ----------
         form.addEventListener('submit', function (e) {
             e.preventDefault();
@@ -215,10 +293,7 @@
         socket.on('youtube connection', function (val) {
             if (val == 'connected') {
                 youtubeError = false;
-                setTimeout(function() {
-                    ytQueueWrap.classList.remove("hidden");
-                    ytQueueWrap.classList.add("fade-in");
-                }, 1000);
+                isYtConnected = true;
                 ytStatus.classList.remove("status");
                 ytStatus.classList.remove("status_off");
                 ytStatus.classList.remove("hidden");
@@ -226,17 +301,28 @@
                 ytStatus.classList.toggle('show', true);
                 ytStatusText.innerHTML = "Online";
                 ytStatus.classList.add("online");
+                disableYoutubeInput(true);
             } else if (val == "error") {
                 youtubeError = true;
+                isYtConnected = false;
                 ytStatus.classList.remove("status");
                 ytStatus.classList.remove("status_on");
-                ytStatus.classList.remove("hidden");
+                setTimeout(function () {
+                    ytStatus.classList.remove("fade-in");
+                    ytStatus.classList.add("fade-out");
+                    setTimeout(function () {
+                        ytStatus.classList.add("hidden");
+                        ytStatus.classList.remove("fade-out");
+                    }, 300)
+                }, 3000)
                 ytStatus.classList.add("status_off");
                 ytStatus.classList.toggle('show', true);
                 ytStatusText.innerHTML = "Error";
                 ytStatus.classList.remove("online");
+                disableYoutubeInput(false);
             } else if (val == 'connecting') {
                 youtubeError = false;
+                isYtConnected = false;
                 ytStatus.classList.remove("status_on");
                 ytStatus.classList.remove("status_off");
                 ytStatus.classList.remove("hidden");
@@ -244,36 +330,56 @@
                 ytStatus.classList.toggle('show', true);
                 ytStatusText.innerHTML = "Connecting";
                 ytStatus.classList.remove("online");
+                disableYoutubeInput(true);
+            }else{
+                youtubeError = false;
+                isYtConnected = false;
+                ytStatus.classList.remove("status_on");
+                ytStatus.classList.remove("status_off");
+                ytStatus.classList.remove("hidden");
+                ytStatus.classList.add("status");
+                ytStatus.classList.toggle('show', true);
+                ytStatusText.innerHTML = "Disabled";
+                ytStatus.classList.remove("online");
+                disableYoutubeInput(false);
             }
         });
 
+        let tiktokConnected = false;
         // ---------- update tiktok status ----------
         socket.on('tiktok connection', function (val) {
             if (val == 'connected') {
+                isTtConnected = true;
                 tiktokError = false;
                 ttStatus.classList.toggle('show', true);
                 ttStatusText.innerHTML = "Online";
-                setTimeout(function() {
-                    [ttQueueWrap, ttDiamondWrap, ttViewersWrap].forEach(el => {
-                        el.classList.remove("hidden");
-                        el.classList.add("fade-in");
-                    });
-                }, 1000);
                 ttStatus.classList.remove("hidden");
                 ttStatus.classList.remove("status");
                 ttStatus.classList.remove("status_off");
                 ttStatus.classList.add("status_on");
                 ttStatus.classList.add('online');
+                disableTiktokInput(true);
             } else if (val == "error") {
+                isTtConnected = false;
                 tiktokError = true;
                 ttStatus.classList.remove("status_on");
                 ttStatus.classList.remove("status");
-                ttStatus.classList.remove("hidden");
+
+                setTimeout(function () {
+                    ttStatus.classList.remove("fade-in");
+                    ttStatus.classList.add("fade-out");
+                    setTimeout(function () {
+                        ttStatus.classList.add("hidden");
+                        ttStatus.classList.remove("fade-out");
+                    }, 300)
+                }, 3000)
                 ttStatus.classList.add("status_off");
                 ttStatus.classList.toggle('show', true);
                 ttStatusText.innerHTML = "Error";
                 ttStatus.classList.remove('online');
+                disableTiktokInput(false);
             } else if (val == 'connecting') {
+                isTtConnected = false;
                 tiktokError = false;
                 ttStatus.classList.remove("status_on");
                 ttStatus.classList.remove("status_off");
@@ -282,6 +388,18 @@
                 ttStatus.classList.toggle('show', true);
                 ttStatusText.innerHTML = "Connecting";
                 ttStatus.classList.remove('online');
+                disableTiktokInput(true);
+            }else{
+                isTtConnected = false;
+                tiktokError = false;
+                ttStatus.classList.remove("status_on");
+                ttStatus.classList.remove("status_off");
+                ttStatus.classList.remove("hidden");
+                ttStatus.classList.add("status");
+                ttStatus.classList.toggle('show', true);
+                ttStatusText.innerHTML = "Disabled";
+                ttStatus.classList.remove('online');
+                disableTiktokInput(false);
             }
         });
 
@@ -354,6 +472,36 @@
             } else {
                 musicRequest.checked = false;
             }
+        });
+
+        // ---------- tiktok id state  ----------
+        socket.on('useTiktok', function (val) {
+            console.log('use tiktok : ' + val);
+            if (val) {
+                disableTiktokInput(true);
+            } else {
+                disableTiktokInput(false);
+            }
+        });
+
+        // ---------- tiktok id state  ----------
+        socket.on('tiktokId', function (val) {
+            tiktokIdInput.value = val;
+        });
+
+        // ---------- youtube id state  ----------
+        socket.on('useYoutube', function (val) {
+            console.log('use youtube : ' + val);
+            if (val) {
+                disableYoutubeInput(true);
+            } else {
+                disableYoutubeInput(false);
+            }
+        });
+
+        // ---------- youtube id state  ----------
+        socket.on('youtubeId', function (val) {
+            youtubeIdInput.value = val;
         });
 
         // ---------- music  ----------
@@ -435,17 +583,17 @@
             info.appendChild(titleEl);
             info.appendChild(timeEl);
 
-            const delBtn = document.createElement('button');
-            delBtn.type = 'button';
-            delBtn.className = 'btn-del-song';
-            delBtn.title = 'Hapus lagu';
-            delBtn.textContent = '×';
-            delBtn.onclick = function () {
-                handleDeleteSong(index, song, li);
-            };
+            // const delBtn = document.createElement('button');
+            // delBtn.type = 'button';
+            // delBtn.className = 'btn-del-song';
+            // delBtn.title = 'Hapus lagu';
+            // delBtn.textContent = '×';
+            // delBtn.onclick = function () {
+            //     handleDeleteSong(index, song, li);
+            // };
 
             li.appendChild(info);
-            li.appendChild(delBtn);
+            // li.appendChild(delBtn);
             return li;
         }
 
@@ -589,6 +737,11 @@
             if(val){
                 if (playerSiap) player.stopVideo();
             }
+        });
+
+         // trigger reset chat
+        socket.on('resetChatTrigger', function (val) {
+            window.location.reload();
         });
 
         // Tidak ada lagu lagi -> kosongkan daftar playlist
@@ -796,6 +949,8 @@
             if (nearBottom) {
                 window.scrollTo(0, document.body.scrollHeight);
             }
+
+            updateBar();
         }
 
         function updateYtQueue(val) {
@@ -833,6 +988,10 @@
 
         function logout() {
             window.location.replace("/logout");
+        }
+
+        function resetChat() {
+            socket.emit('resetChat', true);
         }
 
         function togglePanel(side, forceState) {
@@ -977,6 +1136,50 @@
                 shimmerOsc.start(startTime);
                 shimmerOsc.stop(shimmerEndTime + 0.02);
             });
+        }
+
+        function tiktokToggleAction(el){
+            const isChecked = el.checked;
+            if(isChecked){
+                disableTiktokInput(true);
+                const tiktokNewId = tiktokIdInput.value;
+                socket.emit('reconnectNewTiktok', tiktokNewId);
+            }else{
+                disableTiktokInput(false);
+                socket.emit('disableTiktok', true);
+            }
+        }
+
+        function disableTiktokInput(val){
+            if(val){
+                tiktokToggle.checked = true;
+                tiktokIdInput.disabled = true;
+            }else{
+                tiktokToggle.checked = false;
+                tiktokIdInput.disabled = false;
+            }
+        }
+
+        function youtubeToggleAction(el){
+            const isChecked = el.checked;
+            if(isChecked){
+                disableYoutubeInput(true);
+                const youtubeNewId = youtubeIdInput.value;
+                socket.emit('reconnectNewYoutube', youtubeNewId);
+            }else{
+                disableYoutubeInput(false);
+                socket.emit('disableYoutube', true);
+            }
+        }
+
+        function disableYoutubeInput(val){
+            if(val){
+                youtubeToggle.checked = true;
+                youtubeIdInput.disabled = true;
+            }else{
+                youtubeToggle.checked = false;
+                youtubeIdInput.disabled = false;
+            }
         }
 
     </script>

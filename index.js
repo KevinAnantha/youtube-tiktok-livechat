@@ -86,6 +86,9 @@ app.post('/setup', async (req, res) => {
 app.get('/logout', (req, res) => {
     disableYoutube();
     disableTiktok();
+
+    ttId = null;
+    ytId = null;
     
     isStarted = false;
     chatHistory = [];
@@ -123,10 +126,15 @@ io.on('connection', (socket) => {
         socket.emit('chat message', item.message, item.extra);
     });
 
+    socket.emit('useYoutube', usingYoutube);
+    socket.emit('useTiktok', usingTiktok);
+
     if(usingYoutube){
+        socket.emit('youtubeId', ytId);
         socket.emit('youtube connection', youtubeStatus);
     }
     if(usingTiktok){
+        socket.emit('tiktokId', ttId);
         socket.emit('tiktok connection', tiktokStatus);
         socket.emit('tiktok viewers', tiktokViewers);
     }
@@ -201,6 +209,26 @@ io.on('connection', (socket) => {
         reconnectTiktok();
     });
 
+    socket.on('reconnectNewTiktok', (val) => {
+        reconnectTiktok(val);
+    });
+
+    socket.on('disableTiktok', (val) => {
+        tiktokStatus = 'offline';
+        emitTiktokConn(tiktokStatus);
+        disableTiktok();
+    });
+
+    socket.on('reconnectNewYoutube', (val) => {
+        reconnectYoutube(val);
+    });
+
+    socket.on('disableYoutube', (val) => {
+        youtubeStatus = 'offline';
+        emitYtConn(youtubeStatus);
+        disableYoutube();
+    });
+
     io.emit('enableOverlaySound', useChatOverlaySound);
     socket.on('overlayChatSound', (val) => {
         useChatOverlaySound = val;
@@ -217,6 +245,13 @@ io.on('connection', (socket) => {
     socket.on('musicRequest', (val) => {
         useMusicRequest = val;
         io.emit('enableMusicRequest', useMusicRequest);
+    });
+
+    socket.on('resetChat', (val) => {
+        if(val){
+            chatHistory = [];
+            io.emit('resetChatTrigger', true);
+        }
     });
 });
 
@@ -262,7 +297,10 @@ async function emitChat(platform, user, msg, extra = null) {
     }
 }
 
-async function reconnectYoutube(){
+async function reconnectYoutube(id = null){
+    if(id){
+        ytId = id;
+    }
     disableYoutube();
     youtubeStatus = 'connecting';
     emitYtConn(youtubeStatus);
@@ -270,10 +308,14 @@ async function reconnectYoutube(){
     usingYoutube = true;
 }
 
-function reconnectTiktok(){
+function reconnectTiktok(id = null){
+    if(id){
+        ttId = id;
+    }
+    disableTiktok();
     tiktokStatus = 'connecting';
     emitTiktokConn(tiktokStatus);
-    tiktokHandler = startTikTok(ttId, emitChat, emitTiktokQueue, emitTiktokConn);
+    tiktokHandler = startTikTok(ttId, emitChat, emitTiktokQueue, emitTiktokConn, emitTiktokDiamond, emitTiktokViewers);
     usingTiktok = true;
 }
 

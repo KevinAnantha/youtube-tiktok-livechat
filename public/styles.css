@@ -746,6 +746,22 @@ h1 {
     }
 }
 
+@keyframes fadeOut {
+    from {
+        opacity: 1;
+        transform: translateY(0);
+    }
+    to {
+        opacity: 0;
+        transform: translateY(0px);
+    }
+}
+
+.fade-out {
+    animation: fadeOut 0.5s ease-out forwards;
+    pointer-events: none; /* Mencegah elemen diklik saat sedang proses menghilang */
+}
+
 .anim-enter-top {
     animation: fadeSlideIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
@@ -805,4 +821,92 @@ h1 {
 
 .fade-in {
     animation: fadeIn 0.5s ease-out forwards;
+}
+
+/* Container untuk menampung kedua tombol sejajar */
+.action-row {
+    display: flex;
+    width: 100%;
+    gap: 10px;
+}
+
+/* Styling dasar menyamakan dengan .setting-row.logout-row */
+.btn-action {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 12px;
+    font-family: inherit;
+    font-size: 0.92rem;
+    font-weight: 700;
+    line-height: 1.35;
+    color: var(--ink);
+    border: 2px solid var(--ink);
+    border-radius: 12px;
+    box-shadow: 3px 3px 0 var(--ink);
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+    transition: transform 0.1s, box-shadow 0.1s, background 0.15s;
+}
+
+.btn-action:hover {
+    transform: translate(-1px, -1px);
+    box-shadow: 4px 4px 0 var(--ink);
+}
+
+.btn-action:active {
+    transform: translate(2px, 2px);
+    box-shadow: 1px 1px 0 var(--ink);
+}
+
+/* Warna tombol Reset Chat */
+.btn-action.reset-chat {
+    background: #ffca28;
+}
+
+.btn-action.reset-chat:hover {
+    background: #f5be18;
+}
+
+/* Warna tombol Logout sesuai .setting-row.logout-row sebelumnya */
+.btn-action.logout-btn {
+    background: #ff746d;
+}
+
+.btn-action.logout-btn:hover {
+    background: #f5625b;
+}
+
+.setting-input {
+    flex: 1;
+    min-width: 0; /* Mencegah input melebar melewati batas .setting-row */
+    padding: 6px 10px;
+    font-family: inherit;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--ink);
+    background: var(--card);
+    border: 2px solid var(--ink);
+    border-radius: 8px;
+    outline: none;
+    transition: background 0.2s, color 0.2s, box-shadow 0.15s;
+}
+
+.setting-input:focus {
+    box-shadow: 2px 2px 0 var(--ink);
+}
+
+/* Tampilan saat toggle ON (input tidak bisa diedit) */
+.setting-input:disabled {
+    background: var(--off);
+    color: var(--muted);
+    cursor: not-allowed;
+}
+
+.setting-input::placeholder {
+    color: var(--muted); /* Menggunakan variabel warna redup dari CSS Anda */
+    font-weight: 400;    /* Membuat teks placeholder sedikit lebih tipis dari teks ketikan */
+    opacity: 1;          /* Memastikan warna tampil konsisten di Firefox */
 }
