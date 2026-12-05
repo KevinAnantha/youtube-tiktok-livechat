@@ -21,6 +21,7 @@
                 <button class="btn-music" onclick="playPrev()"><< Prev</button>
                 <button class="btn-music" onclick="playNow()">Play</button>
                 <button class="btn-music" onclick="playNext()">Next >></button>
+                <button class="btn-music reset" onclick="resetPlaylist()">Reset Playlist</button>
                 <button class="btn-music stop" onclick="stopLagu()">Stop</button>
             </div>
 
@@ -681,6 +682,18 @@
         function stopLagu() {
             if (playerSiap) player.stopVideo();
             socket.emit('stopSong', true);
+        }
+
+        function resetPlaylist(){
+            stopLagu();
+            
+            // 2. Hancurkan player lama dan inisialisasi ulang ke keadaan kosong awal
+            if (player && playerSiap) {
+                playerSiap = false;
+                player.destroy(); // Menghapus iframe lama beserta sisa thumbnail-nya
+                onYouTubeIframeAPIReady(); // Membuat ulang iframe kosong (hitam + logo YouTube)
+            }
+            socket.emit('resetPlaylist', true);
         }
 
         // Hanya host di daftar ini yang boleh dimuat

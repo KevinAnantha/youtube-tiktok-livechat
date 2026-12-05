@@ -184,6 +184,15 @@ io.on('connection', (socket) => {
         }
     });
 
+    socket.on('resetPlaylist', (val) => {
+        if(val){
+            isPlayingSong = false;
+            playlist = [];
+            playedSongs = [];
+            io.emit('noSongTrigger', true);
+        }
+    });
+
     socket.on('reconnectYoutube', (val) => {
         reconnectYoutube();
     });

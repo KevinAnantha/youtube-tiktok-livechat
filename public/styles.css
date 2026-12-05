@@ -573,6 +573,14 @@ h1 {
     background: #f5625b;
 }
 
+.btn-music.reset {
+    background: #ffca28;
+}
+
+.btn-music.reset:hover {
+    background: #f5be18;
+}
+
 /* ---------- Playlist Container & Items ---------- */
 .music-button {
     flex-shrink: 0;
