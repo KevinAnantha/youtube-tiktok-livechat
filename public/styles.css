@@ -377,6 +377,16 @@ h1 {
     animation: pop 0.2s ease-out;
 }
 
+/* gift tiktok */
+.msg.chatOverlay {
+    padding: 10px 14px 12px;
+    background: #D2C1B6;
+    border: 2px solid var(--ink);
+    border-radius: 12px;
+    box-shadow: 3px 3px 0 var(--ink);
+    animation: pop 0.2s ease-out;
+}
+
 #empty {
     padding: 28px 16px;
     text-align: center;
