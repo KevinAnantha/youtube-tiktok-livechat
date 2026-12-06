@@ -366,6 +366,82 @@ function emitTiktokViewers(val){
     tiktokViewers = val;
     io.emit('tiktok viewers', val);
 }
-server.listen(3003, () => {
-    console.log('listening on *:3003');
+
+function showBanner(port, isError = false) {
+    const reset  = '\x1b[0m';
+    const bold   = '\x1b[1m';
+    const dim    = '\x1b[2m';
+    const cyan   = '\x1b[36m';
+    const green  = '\x1b[32m';
+    const red    = '\x1b[31m';
+    const yellow = '\x1b[33m';
+    const white  = '\x1b[37m';
+
+    const borderColor = isError ? red : cyan;
+
+    const statusLine = isError
+        ? `${bold}Status${reset}   : ${red}✖ Port ${port} Already In Use${reset}`
+        : `${bold}Status${reset}   : ${green}● Online${reset}`;
+
+    const infoLine = isError
+        ? `${bold}Info${reset}     : ${yellow}Tutup aplikasi lain di port ${port} atau ganti PORT${reset}`
+        : `${bold}Local${reset}    : ${cyan}\x1b[4mhttp://localhost:${port}${reset}`;
+
+    const lines = [
+        `${bold}${yellow}▶ youtube-tiktok-livechat${reset}`,
+        `${dim}Real-time YouTube & TikTok live chat monitor,${reset}`,
+        `${dim}OBS overlay, and music request queue${reset}`,
+        '---DIVIDER---',
+        statusLine,
+        infoLine,
+        `${bold}GitHub${reset}   : ${white}https://github.com/KevinAnantha/youtube-tiktok-livechat${reset}`
+    ];
+
+    // Menghapus kode warna ANSI agar panjang teks asli bisa dihitung akurat
+    const stripAnsi = (str) => str.replace(/\x1b\[[0-9;]*m/g, '');
+
+    // Cari baris terpanjang dan tambahkan margin kanan (6 spasi)
+    const maxLen = Math.max(...lines.filter(l => l !== '---DIVIDER---').map(l => stripAnsi(l).length));
+    const innerWidth = maxLen + 6;
+
+    const topBorder    = `${borderColor}╭${'─'.repeat(innerWidth)}╮${reset}`;
+    const midDivider   = `${borderColor}├${'─'.repeat(innerWidth)}┤${reset}`;
+    const bottomBorder = `${borderColor}╰${'─'.repeat(innerWidth)}╯${reset}`;
+    const emptyLine    = `${borderColor}│${' '.repeat(innerWidth)}│${reset}`;
+
+    console.clear();
+    console.log('');
+    console.log(topBorder);
+    console.log(emptyLine);
+
+    lines.forEach((line) => {
+        if (line === '---DIVIDER---') {
+            console.log(emptyLine);
+            console.log(midDivider);
+            console.log(emptyLine);
+        } else {
+            const visibleLen = stripAnsi(line).length;
+            const rightPad = ' '.repeat(innerWidth - visibleLen - 3);
+            console.log(`${borderColor}│${reset}   ${line}${rightPad}${borderColor}│${reset}`);
+        }
+    });
+
+    console.log(emptyLine);
+    console.log(bottomBorder);
+    console.log('');
+}
+
+// Tangani error jika port sudah dipakai proses lain
+server.on('error', (err) => {
+    if (err.code === 'EADDRINUSE') {
+        showBanner(port, true);
+        process.exit(1);
+    } else {
+        console.error(err);
+    }
+});
+
+const port = 3003;
+server.listen(port, () => {
+    showBanner(port, false);
 });
