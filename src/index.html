@@ -504,6 +504,11 @@
             youtubeIdInput.value = val;
         });
 
+        // ---------- delete song  ----------
+        socket.on('songDeleted', function (songId) {
+            applyDeleteSong(songId);
+        });
+
         // ---------- music  ----------
         let player;
         let playerSiap = false;
@@ -637,33 +642,40 @@
             });
         }
 
-        // Hapus lagu dari UI dengan fade-out & item bawah naik ke atas berdasarkan songId
-        function handleDeleteSong(songId, liElement) {
-            const isCurrentPlaying = playlist.length > 0 && playlist[0].songId === songId;
+        // Eksekusi penghapusan di UI & kontrol player untuk semua device
+        function applyDeleteSong(songId) {
+            const index = playlist.findIndex(item => item.songId === songId);
+            if (index === -1) return; // Sudah terhapus atau tidak ditemukan
+
+            const isCurrentPlaying = index === 0;
             const hasNextSong = playlist.length > 1;
+            const liElement = playlistListEl.querySelector(`.playlist-item[data-key="${songKey({ songId })}"]`);
 
-            const listRect = playlistListEl.getBoundingClientRect();
-            const itemRect = liElement.getBoundingClientRect();
+            if (liElement) {
+                const listRect = playlistListEl.getBoundingClientRect();
+                const itemRect = liElement.getBoundingClientRect();
 
-            // Buat ghost untuk animasi fade menghilang
-            const ghost = liElement.cloneNode(true);
-            ghost.style.position = 'absolute';
-            ghost.style.top = `${itemRect.top - listRect.top + playlistListEl.scrollTop}px`;
-            ghost.style.left = '0';
-            ghost.style.right = '4px';
-            ghost.style.margin = '0';
+                // Buat ghost untuk animasi fade menghilang
+                const ghost = liElement.cloneNode(true);
+                ghost.style.position = 'absolute';
+                ghost.style.top = `${itemRect.top - listRect.top + playlistListEl.scrollTop}px`;
+                ghost.style.left = '0';
+                ghost.style.right = '4px';
+                ghost.style.margin = '0';
 
-            // Filter array lokal berdasarkan songId & re-render agar item bawah naik mulus via FLIP
-            playlist = playlist.filter(item => item.songId !== songId);
-            renderPlaylist('delete');
+                // Filter array lokal berdasarkan songId & re-render agar item bawah naik mulus via FLIP
+                playlist = playlist.filter(item => item.songId !== songId);
+                renderPlaylist('delete');
 
-            playlistListEl.appendChild(ghost);
-            requestAnimationFrame(() => {
-                ghost.classList.add('playlist-ghost-exit');
-                setTimeout(() => ghost.remove(), 330);
-            });
-
-            socket.emit('deleteSong', songId);
+                playlistListEl.appendChild(ghost);
+                requestAnimationFrame(() => {
+                    ghost.classList.add('playlist-ghost-exit');
+                    setTimeout(() => ghost.remove(), 330);
+                });
+            } else {
+                playlist = playlist.filter(item => item.songId !== songId);
+                renderPlaylist('delete');
+            }
 
             if (isCurrentPlaying) {
                 if (hasNextSong) {
@@ -674,6 +686,11 @@
                     onYouTubeIframeAPIReady(); // Membuat ulang iframe kosong (hitam + logo YouTube)
                 }
             }
+        }
+
+        // Hapus lagu dari UI dengan fade-out & item bawah naik ke atas berdasarkan songId
+        function handleDeleteSong(songId, liElement) {
+            socket.emit('deleteSong', songId);
         }
 
         // Play lagu pertama saat load awal

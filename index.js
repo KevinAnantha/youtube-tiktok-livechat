@@ -189,6 +189,7 @@ io.on('connection', (socket) => {
         if(val){
             const newPlaylist = playlist.filter((item) => item.songId !== val);
             playlist = newPlaylist;
+            io.emit('songDeleted', val);
         }
     });
 
