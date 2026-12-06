@@ -41,6 +41,9 @@
         body { padding: 12px 16px 16px 12px; }
 
         .panel {
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
             padding: 14px 14px 12px;
             background: var(--card);
             border: 2px solid var(--ink);
@@ -184,7 +187,8 @@
         }
 
         .more {
-            margin-top: 10px;
+            margin-top: auto;
+            padding-top: 10px;
             text-align: center;
             font-size: 0.78rem;
             font-weight: 700;
@@ -299,42 +303,38 @@
             first.classList.toggle('is-playing', !stopped);
         }
 
-        // ---------- animasi tinggi kotak ----------
-        // Tinggi kotak digeser mulus (durasi & easing sama dengan geseran lagu),
-        // supaya kotak tidak mengecil/membesar lebih dulu dari isinya.
+        // ---------- kunci tinggi kotak agar tetap stay ----------
         const panelEl = document.querySelector('.panel');
-        let heightTimer = null;
 
-        function withPanelHeightTransition(change) {
-            const from = panelEl.offsetHeight;   // tinggi saat ini (juga benar jika animasi sedang berjalan)
-            clearTimeout(heightTimer);
-            panelEl.style.transition = 'none';
-            panelEl.style.height = 'auto';
+        function initFixedPanelHeight() {
+            const probe = createItem({ title: 'Sample', timestamp: '00:00' }, 1, 'probe');
+            probe.style.visibility = 'hidden';
+            listEl.appendChild(probe);
+            const itemHeight = probe.offsetHeight;
+            probe.remove();
 
-            change();                            // ubah isi -> tinggi alami yang baru
+            const style = getComputedStyle(panelEl);
+            const padY = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+            const borderY = parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
 
-            const to = panelEl.offsetHeight;
-            if (from === to) {
-                panelEl.style.transition = '';
-                panelEl.style.height = '';
-                return;
-            }
+            const headEl = panelEl.querySelector('.panel-head');
+            const headHeight = headEl && headEl.offsetParent !== null
+                ? headEl.offsetHeight + parseFloat(getComputedStyle(headEl).marginBottom)
+                : 0;
 
-            panelEl.style.height = `${from}px`;  // mulai dari tinggi lama
-            void panelEl.offsetHeight;           // paksa reflow supaya transisi jalan
-            panelEl.style.transition = 'height 0.35s cubic-bezier(0.22, 1, 0.36, 1)';
-            panelEl.style.height = `${to}px`;
+            const gap = 8; // sesuai gap: 8px pada #list
+            const listHeight = (itemHeight * MAX_VISIBLE) + (gap * (MAX_VISIBLE - 1));
+            const moreSpace = 28; // ruang tetap untuk teks "+ N lagu lagi"
 
-            heightTimer = setTimeout(() => {     // selesai: kembali otomatis mengikuti isi
-                panelEl.style.transition = '';
-                panelEl.style.height = '';
-            }, 380);
+            panelEl.style.height = `${Math.ceil(padY + borderY + headHeight + listHeight + moreSpace)}px`;
         }
+
+        initFixedPanelHeight();
 
         // ---------- render ----------
         // mode: init | next | prev | append | delete
         function render(mode, ghostTargetEl = null) {
-            withPanelHeightTransition(() => renderList(mode, ghostTargetEl));
+            renderList(mode, ghostTargetEl);
         }
 
         function renderList(mode, ghostTargetEl = null) {
