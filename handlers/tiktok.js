@@ -44,7 +44,7 @@ function startTikTok(username, emitChat, emitTiktokQueue, emitTiktokConn, emitTi
             emitTiktokConn('connected')
         })
         .catch(err => {
-            // if (!stopped) console.error('TikTok failed to connect', err);
+            if (!stopped) console.error('TikTok failed to connect', err);
             emitTiktokConn('error')
         });
 
