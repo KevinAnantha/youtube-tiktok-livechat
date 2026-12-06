@@ -26,7 +26,7 @@ Merge chats from both platforms into a single unified feed, display transparent 
 You can run **YouTiL** in two simple ways—either via the standalone Windows executable (no coding tools required) or from the source code using Node.js.
 
 ### Option 1: Standalone Windows App (Easiest — No Installation Needed)
-1. Go to the **[Releases Page](#)** *(replace with your GitHub Releases link)* and download the latest `.exe` file.
+1. Go to the **[Releases Page](https://github.com/KevinAnantha/youtube-tiktok-livechat/releases)** and download the latest `.exe` file.
 2. Double-click the downloaded `.exe` file to start the server.
 3. A terminal window will appear displaying your **Local** and **Network** URLs.
 
