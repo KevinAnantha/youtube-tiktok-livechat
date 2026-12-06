@@ -66,7 +66,7 @@ YouTiL provides three dedicated views out of the box:
 ### 🎨 Playlist Overlay URL Parameters
 Customize how `/overlay/playlist` looks inside your OBS Browser Source by adding query parameters:
 * `?max=6` — Set the maximum number of visible songs in the overlay (default is `6`; remaining tracks are summarized as `+ N lagu lagi`).
-* `?header=0` — Hide the `"Daftar Playlist"` header bar and total song counter for a more minimal look.
+* `?header=0` — Hide the `"Playlist"` header bar and total song counter for a more minimal look.
 
 **Example:**
 ```text
