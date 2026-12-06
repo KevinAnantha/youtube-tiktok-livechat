@@ -4,8 +4,7 @@
 
 Merge chats from both platforms into a single unified feed, display transparent overlays in OBS Studio, highlight TikTok gifts with custom sound alerts, and let your viewers queue YouTube music directly from live chat—all with zero complicated setup.
 
-<img width="1920" height="962" alt="Screenshot 2026-12-07 at 00-01-13 Live Chat" src="https://github.com/user-attachments/assets/15c3c2a3-c721-494c-b5e6-8eaff037cda6" />
-
+<img width="1920" height="962" alt="Screenshot 2026-12-07 at 00-01-21 Live Chat" src="https://github.com/user-attachments/assets/30e5c6dd-7d2b-433c-9944-49bade36b168" />
 
 ---
 
