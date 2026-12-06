@@ -449,15 +449,30 @@ const os = require('os');
 
 function getLocalIP() {
     const interfaces = os.networkInterfaces();
-    for (const name of Object.keys(interfaces)) {
-        for (const iface of interfaces[name]) {
-            // Ambil alamat IPv4 yang bukan loopback (127.0.0.1)
-            if (iface.family === 'IPv4' && !iface.internal) {
-                return iface.address;
+    const candidates = [];
+
+    // Kata kunci nama adapter virtual yang perlu dilewati
+    const ignoredKeywords = ['cloudflare', 'warp', 'vethernet', 'docker', 'wsl', 'vmware', 'virtualbox', 'tailscale', 'zerotier', 'tun', 'tap'];
+
+    for (const [name, list] of Object.entries(interfaces)) {
+        const lowerName = name.toLowerCase();
+        if (ignoredKeywords.some(keyword => lowerName.includes(keyword))) {
+            continue;
+        }
+
+        for (const iface of list) {
+            // Hanya ambil IPv4 yang bukan loopback (127.0.0.1) dan bukan link-local (169.254.x.x)
+            if (iface.family === 'IPv4' && !iface.internal && !iface.address.startsWith('169.254.')) {
+                candidates.push(iface.address);
             }
         }
     }
-    return 'localhost';
+
+    // Prioritaskan IP khas router rumah (192.168.x.x), lalu 10.x.x.x, lalu sisa kandidat
+    return candidates.find(ip => ip.startsWith('192.168.'))
+        || candidates.find(ip => ip.startsWith('10.'))
+        || candidates[0]
+        || 'localhost';
 }
 
 const port = 3003;
