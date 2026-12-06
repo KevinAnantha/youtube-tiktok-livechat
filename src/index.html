@@ -476,7 +476,6 @@
 
         // ---------- tiktok id state  ----------
         socket.on('useTiktok', function (val) {
-            console.log('use tiktok : ' + val);
             if (val) {
                 disableTiktokInput(true);
             } else {
@@ -491,7 +490,6 @@
 
         // ---------- youtube id state  ----------
         socket.on('useYoutube', function (val) {
-            console.log('use youtube : ' + val);
             if (val) {
                 disableYoutubeInput(true);
             } else {

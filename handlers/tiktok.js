@@ -2,7 +2,6 @@ const { TikTokLiveConnection, WebcastEvent } = require('tiktok-live-connector');
 
 function startTikTok(username, emitChat, emitTiktokQueue, emitTiktokConn, emitTiktokDiamond, emitTiktokViewers) {
     const connection = new TikTokLiveConnection(username, {});
-    console.log(username);
     let stopped = false; // penanda: handler ini sudah dihentikan
     let isProcessing = false;
     let messageQueue = [];
