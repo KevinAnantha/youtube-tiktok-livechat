@@ -117,7 +117,7 @@ app.get('/overlay/musik', (req, res) => {
 })
 
 app.get('/overlay/playlist', (req, res) => {
-    res.sendFile(__dirname + '/src/overlay/playlist2.html');
+    res.sendFile(__dirname + '/src/overlay/playlist3.html');
 })
 // ============= end overlay ============= 
 
