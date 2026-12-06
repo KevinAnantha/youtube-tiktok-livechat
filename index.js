@@ -112,7 +112,7 @@ app.get('/overlay/chat', (req, res) => {
     res.sendFile(__dirname + '/src/overlay/chat.html');
 })
 
-app.get('/overlay/musik', (req, res) => {
+app.get('/overlay/music', (req, res) => {
     res.sendFile(__dirname + '/src/overlay/musik.html');
 })
 
@@ -285,10 +285,10 @@ async function emitChat(platform, user, msg, extra = null) {
         }
     }
 
-    if (msg.toLowerCase().includes("musik!")) {
+    if (msg.toLowerCase().includes("music!")) {
         if(useMusicRequest){
             const rawTittle = msg;
-            const judulLagu = rawTittle.replace(/^musik!\s*/i, '');
+            const judulLagu = rawTittle.replace(/^music!\s*/i, '');
             let videoData = await searchVideoId(judulLagu, emitChat);
             if(videoData){
                 playlist.push(videoData);
@@ -300,7 +300,7 @@ async function emitChat(platform, user, msg, extra = null) {
                 }
             }
         }else{
-            io.emit('chat message', '[Website] | Admin : Maaf fitur request lagu sedang dinon-aktifkan');
+            io.emit('chat message', '[Website] | Admin : Sorry, the song request feature is currently disabled.');
         }
     }
 }

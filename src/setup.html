@@ -223,8 +223,8 @@
 </head>
 <body>
     <main class="card">
-        <h1>Setup Live Chat</h1>
-        <p class="subtitle">Pilih platform yang ingin dipantau, lalu isi ID-nya. Matikan toggle untuk melewati platform tertentu.</p>
+        <h1>Live Chat Setup</h1>
+        <p class="subtitle">Choose the platforms to monitor and enter their IDs. Switch off the toggle to skip any platform.</p>
 
         <form action="/setup" method="POST" id="setupForm">
 
@@ -237,8 +237,8 @@
                         <span class="slider"></span>
                     </label>
                 </div>
-                <input type="text" name="tiktokId" id="tiktokId" placeholder="contoh: tribunnews" autocomplete="off" required>
-                <span class="hint">Username TikTok tanpa tanda @</span>
+                <input type="text" name="tiktokId" id="tiktokId" placeholder="example: kevinanantha_" autocomplete="off" required>
+                <span class="hint">TikTok username without @</span>
             </div>
 
             <!-- YouTube -->
@@ -250,12 +250,12 @@
                         <span class="slider"></span>
                     </label>
                 </div>
-                <input type="text" name="youtubeId" id="youtubeId" placeholder="contoh: Qr9YLkJ5S7cs" autocomplete="off" required>
-                <span class="hint">Live ID dari URL: youtube.com/watch?v=<b>LIVE_ID</b></span>
+                <input type="text" name="youtubeId" id="youtubeId" placeholder="example: Qr9YLkJ5S7cs" autocomplete="off" required>
+                <span class="hint">Live ID from URL: youtube.com/watch?v=<b>LIVE_ID</b></span>
             </div>
 
-            <button type="submit" id="submitBtn">Mulai</button>
-            <p class="warning" id="warning">Tidak ada platform yang dipilih, hanya chat internal yang termonitor</p>
+            <button type="submit" id="submitBtn">Start</button>
+            <p class="warning" id="warning">No platform selected, only internal chat is monitored</p>
         </form>
     </main>
 
