@@ -668,7 +668,6 @@ h1 {
     min-width: 0;
     flex: 1;
     display: flex;
-    flex-direction: column;
     gap: 3px;
 }
 
@@ -682,9 +681,11 @@ h1 {
 }
 
 .song-time {
-    font-size: 0.74rem;
-    font-weight: 600;
+    font-size: 0.86rem;
+    font-weight: 700;
+    align-items: center;
     color: var(--muted);
+    padding-left: 0.5rem;
 }
 
 .btn-del-song {

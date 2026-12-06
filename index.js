@@ -185,6 +185,13 @@ io.on('connection', (socket) => {
         }
     });
 
+    socket.on('deleteSong', (val) => {
+        if(val){
+            const newPlaylist = playlist.filter((item) => item.songId !== val);
+            playlist = newPlaylist;
+        }
+    });
+
     socket.on('noPlaylist', (val) => {
         if(val){
             // trigger overlay playlist

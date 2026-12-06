@@ -15,11 +15,14 @@ async function searchVideoId(kataKunci, emitChat) {
         // console.log('Video ID :', videoPertama.videoId); // <--- INI ID VIDEONYA
         // console.log('Durasi   :', videoPertama.timestamp);
         // console.log('URL      :', videoPertama.url);
-        emitChat('Browser', 'Music Player', `Added : ${videoPertama.title} - ${videoPertama.timestamp}`)
+        emitChat('Browser', 'Music Player', `Added : ${videoPertama.title} - ${videoPertama.timestamp}`);
+        // generate id playlist
+        const songId = crypto.randomUUID();
         return {
+            songId : songId,
             videoId: videoPertama.videoId,
-            judul: videoPertama.title,
-            durasi: videoPertama.timestamp
+            title: videoPertama.title,
+            timestamp: videoPertama.timestamp
         };
     } else {
         emitChat('Browser', 'Music Player', 'Musik tidak ditemukan, Coba lagi :(')

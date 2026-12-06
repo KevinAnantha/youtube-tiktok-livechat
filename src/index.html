@@ -513,51 +513,9 @@
         const playlistListEl = document.getElementById('playlistList');
         const playlistCountEl = document.getElementById('playlistCount');
 
-        // ---------- normalisasi data lagu dari server ----------
-        // Apa pun bentuk yang dikirim server (objek, string JSON, atau array
-        // [videoId, title, timestamp]), hasilnya selalu { videoId, title, timestamp }.
-        function normalizeSong(raw) {
-            if (typeof raw === 'string') {
-                try { raw = JSON.parse(raw); } catch (e) { raw = { title: raw }; }
-            }
-            if (Array.isArray(raw)) {
-                raw = { videoId: raw[0], title: raw[1], timestamp: raw[2] };
-            }
-            if (!raw || typeof raw !== 'object') {
-                raw = { title: raw == null ? '' : String(raw) };
-            }
-
-            // kadang dibungkus: { song: {...} } / { data: {...} }
-            const src = raw.song || raw.data || raw.metadata || raw;
-
-            const pick = (...keys) => {
-                for (const k of keys) {
-                    if (src[k] !== undefined && src[k] !== null && src[k] !== '') return String(src[k]);
-                }
-                return '';
-            };
-
-            return {
-                videoId:   pick('videoId', 'videoID', 'video_id', 'id'),
-                title:     pick('title', 'judul', 'name', 'songTitle').trim(),
-                timestamp: pick('timestamp', 'time', 'createdAt')
-            };
-        }
-
-        // Terima array / string JSON / objek tunggal -> selalu kembalikan array lagu yang sudah rapi
-        function normalizePlaylist(data) {
-            if (typeof data === 'string') {
-                try { data = JSON.parse(data); } catch (e) { return []; }
-            }
-            if (data && !Array.isArray(data)) {
-                data = data.playlist || data.songs || data.data || [data];
-            }
-            return Array.isArray(data) ? data.map(normalizeSong) : [];
-        }
-
         // Kunci unik untuk melacak posisi elemen saat animasi FLIP
         function songKey(song) {
-            return `${song.videoId}_${song.title}_${song.timestamp}`;
+            return String(song.songId);
         }
 
         // Membuat elemen <li> untuk setiap lagu
@@ -583,22 +541,22 @@
             info.appendChild(titleEl);
             info.appendChild(timeEl);
 
-            // const delBtn = document.createElement('button');
-            // delBtn.type = 'button';
-            // delBtn.className = 'btn-del-song';
-            // delBtn.title = 'Hapus lagu';
-            // delBtn.textContent = '×';
-            // delBtn.onclick = function () {
-            //     handleDeleteSong(index, song, li);
-            // };
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'btn-del-song';
+            delBtn.title = 'Hapus lagu';
+            delBtn.textContent = '×';
+            delBtn.onclick = function () {
+                handleDeleteSong(song.songId, li);
+            };
 
             li.appendChild(info);
-            // li.appendChild(delBtn);
+            li.appendChild(delBtn);
             return li;
         }
 
-        // Render playlist dengan deteksi arah animasi (init | next | prev | append)
-        function renderPlaylist(mode = 'init', ) {
+        // Render playlist dengan deteksi arah animasi (init | next | prev | append | delete)
+        function renderPlaylist(mode = 'init') {
             playlistCountEl.textContent = `${playlist.length} lagu`;
 
             if (playlist.length === 0) {
@@ -679,8 +637,11 @@
             });
         }
 
-        // Hapus lagu dari UI dengan fade-out & item bawah naik ke atas
-        function handleDeleteSong(index, song, liElement) {
+        // Hapus lagu dari UI dengan fade-out & item bawah naik ke atas berdasarkan songId
+        function handleDeleteSong(songId, liElement) {
+            const isCurrentPlaying = playlist.length > 0 && playlist[0].songId === songId;
+            const hasNextSong = playlist.length > 1;
+
             const listRect = playlistListEl.getBoundingClientRect();
             const itemRect = liElement.getBoundingClientRect();
 
@@ -692,8 +653,8 @@
             ghost.style.right = '4px';
             ghost.style.margin = '0';
 
-            // Hapus dari array lokal & re-render agar item bawah naik mulus via FLIP
-            playlist.splice(index, 1);
+            // Filter array lokal berdasarkan songId & re-render agar item bawah naik mulus via FLIP
+            playlist = playlist.filter(item => item.songId !== songId);
             renderPlaylist('delete');
 
             playlistListEl.appendChild(ghost);
@@ -702,13 +663,22 @@
                 setTimeout(() => ghost.remove(), 330);
             });
 
-            // TODO: Tambahkan logika backend Anda untuk menghapus lagu di bawah ini
-            // Contoh: socket.emit('removeSong', { index, videoId: song.videoId });
+            socket.emit('deleteSong', songId);
+
+            if (isCurrentPlaying) {
+                if (hasNextSong) {
+                    // Putar lagu berikutnya yang sekarang naik ke indeks 0
+                    putarLagu(playlist[0].videoId);
+                } else {
+                    player.destroy(); // Menghapus iframe lama beserta sisa thumbnail-nya
+                    onYouTubeIframeAPIReady(); // Membuat ulang iframe kosong (hitam + logo YouTube)
+                }
+            }
         }
 
         // Play lagu pertama saat load awal
         socket.on('playlist', function (data) {
-            playlist = normalizePlaylist(data);
+            playlist = Array.isArray(data) ? data : [];
             renderPlaylist('init');
             if (playlist.length > 0) {
                 putarLagu(playlist[0].videoId);
@@ -717,7 +687,7 @@
 
         // Lagu baru masuk -> push & tampil di paling bawah
         socket.on('newSong', function (data) {
-            playlist.push(normalizeSong(data));
+            playlist.push(data);
             renderPlaylist('append');
             if(noSong){
                 putarLagu(playlist[0].videoId);
@@ -757,7 +727,7 @@
         socket.on('playNext', function (data) {
             noSong = false;
             
-            const val = normalizePlaylist(data);
+            const val = Array.isArray(data) ? data : [];
 
             // Deteksi otomatis apakah ini perpindahan 'prev' atau 'next'
             let direction = lastNavAction || 'next';
