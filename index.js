@@ -379,14 +379,20 @@ function showBanner(port, isError = false) {
     const white  = '\x1b[37m';
 
     const borderColor = isError ? red : cyan;
+    const localIP = getLocalIP();
 
     const statusLine = isError
         ? `${bold}Status${reset}   : ${red}✖ Port ${port} Already In Use${reset}`
         : `${bold}Status${reset}   : ${green}● Online${reset}`;
 
-    const infoLine = isError
-        ? `${bold}Info${reset}     : ${yellow}Tutup aplikasi lain di port ${port} atau ganti PORT${reset}`
-        : `${bold}Local${reset}    : ${cyan}\x1b[4mhttp://localhost:${port}${reset}`;
+    const infoLines = isError
+        ? [
+            `${bold}Info${reset}     : ${yellow}Close the other application on port ${port} or change the PORT${reset}`
+          ]
+        : [
+            `${bold}Local${reset}    : ${cyan}\x1b[4mhttp://localhost:${port}${reset}`,
+            `${bold}Network${reset}  : ${cyan}\x1b[4mhttp://${localIP}:${port}${reset}`
+          ];
 
     const lines = [
         `${bold}${yellow}▶ youtube-tiktok-livechat${reset}`,
@@ -394,14 +400,11 @@ function showBanner(port, isError = false) {
         `${dim}OBS overlay, and music request queue${reset}`,
         '---DIVIDER---',
         statusLine,
-        infoLine,
+        ...infoLines,
         `${bold}GitHub${reset}   : ${white}https://github.com/KevinAnantha/youtube-tiktok-livechat${reset}`
     ];
 
-    // Menghapus kode warna ANSI agar panjang teks asli bisa dihitung akurat
     const stripAnsi = (str) => str.replace(/\x1b\[[0-9;]*m/g, '');
-
-    // Cari baris terpanjang dan tambahkan margin kanan (6 spasi)
     const maxLen = Math.max(...lines.filter(l => l !== '---DIVIDER---').map(l => stripAnsi(l).length));
     const innerWidth = maxLen + 6;
 
@@ -442,7 +445,22 @@ server.on('error', (err) => {
     }
 });
 
+const os = require('os');
+
+function getLocalIP() {
+    const interfaces = os.networkInterfaces();
+    for (const name of Object.keys(interfaces)) {
+        for (const iface of interfaces[name]) {
+            // Ambil alamat IPv4 yang bukan loopback (127.0.0.1)
+            if (iface.family === 'IPv4' && !iface.internal) {
+                return iface.address;
+            }
+        }
+    }
+    return 'localhost';
+}
+
 const port = 3003;
-server.listen(port, () => {
+server.listen(port, '0.0.0.0', () => {
     showBanner(port, false);
 });
