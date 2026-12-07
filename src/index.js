@@ -5,143 +5,56 @@ const server = http.createServer(app);
 const { Server } = require("socket.io");
 const io = new Server(server);
 const path = require('path');
+const state = require("./state");
+const paths = require('../paths');
 
-const { startTikTok } = require('./handlers/tiktok');
-const { startYouTube } = require('./handlers/youtube_v2/youtube');
-const { searchVideoId } = require('./handlers/video_search/video_search');
-
-let chatHistory = [];
-let isStarted = false;
-let tiktokHandler = null;
-let youtubeHandler = null;
-
-let usingYoutube = false;
-let usingTiktok = false;
-let youtubeStatus = null;
-let tiktokStatus = null;
-let ytId = null;
-let ttId = null;
-
-let tiktokDiamond = 0;
-let tiktokViewers = 0;
-
-let useChatOverlaySound = false;
-let useChatSound = false;
-let useMusicRequest = false;
-
-// playlist music
-let isPlayingSong = false;
-let playlist = [];
-let playedSongs = [];
+const { startTikTok } = require('../handlers/tiktok-live-connector/tiktok-live-connector');
+const { startYouTube } = require('../handlers/youtube-chat/youtube-chat');
+const { searchVideoId } = require('../handlers/video-search/video_search');
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+app.use(express.static(paths.public));
 
-app.use(express.static(path.join(__dirname, 'public')));
+// embed function to state variable
+state.disableYoutube = disableYoutube;
+state.startYouTube = startYouTube;
+state.disableTiktok = disableTiktok;
+state.startTikTok = startTikTok;
 
-app.get('/', (req, res) => {
-    if(!isStarted){
-        return res.redirect('/setup');
-    }
-    res.sendFile(__dirname + '/src/index.html');
-});
-
-app.get('/setup', (req, res) => {
-    if(isStarted) {
-        return res.redirect('/');
-    }
-    res.sendFile(__dirname + '/src/setup.html');
-});
-
-app.post('/setup', async (req, res) => {
-    const { tiktokId, youtubeId, useTiktok, useYoutube } = req.body;
-
-    if(useTiktok){
-        if (!tiktokId) {
-            return res.status(400).send('Semua field wajib diisi');
-        }
-        if (!isStarted) {
-            tiktokStatus = 'connecting';
-            tiktokHandler = startTikTok(tiktokId, emitChat, emitTiktokQueue, emitTiktokConn, emitTiktokDiamond, emitTiktokViewers);
-            usingTiktok = true;
-            ttId = tiktokId;
-        }
-    }
-    
-    if(useYoutube){
-        if (!youtubeId) {
-            return res.status(400).send('Semua field wajib diisi');
-        }
-        if (!isStarted) {
-            youtubeStatus = 'connecting';
-            youtubeHandler = await startYouTube(youtubeId, emitChat, emitYtQueue, emitYtConn);
-            usingYoutube = true;
-            ytId = youtubeId;
-        }
-    }
-    isStarted = true;
-    res.redirect('/');
-})
-
-app.get('/logout', (req, res) => {
-    disableYoutube();
-    disableTiktok();
-
-    ttId = null;
-    ytId = null;
-    
-    isStarted = false;
-    chatHistory = [];
-
-    tiktokDiamond = 0;
-
-    playlist = [];
-    playedSongs = [];
-    isPlayingSong = false;
-
-    return res.redirect('/');
-})
-
-// ============= overlay ============= 
-
-app.get('/overlay/spek', (req, res) => {
-    res.sendFile(__dirname + '/src/overlay/spek.html');
-})
-
-app.get('/overlay/chat', (req, res) => {
-    res.sendFile(__dirname + '/src/overlay/chat.html');
-})
-
-app.get('/overlay/music', (req, res) => {
-    res.sendFile(__dirname + '/src/overlay/musik.html');
-})
-
-app.get('/overlay/playlist', (req, res) => {
-    res.sendFile(__dirname + '/src/overlay/playlist3.html');
-})
-// ============= end overlay ============= 
+state.emitChat = emitChat;
+state.emitTiktokQueue = emitTiktokQueue;
+state.emitTiktokConn = emitTiktokConn;
+state.emitTiktokDiamond = emitTiktokDiamond;
+state.emitTiktokViewers = emitTiktokViewers;
+state.emitYtQueue = emitYtQueue;
+state.emitYtConn = emitYtConn;
+// index routes
+app.use('/', require('./routes/pages'));
+// overlay routers
+app.use('/overlay', require('./routes/overlay'));
 
 io.on('connection', (socket) => {
-    chatHistory.forEach((item) => {
+    state.chatHistory.forEach((item) => {
         socket.emit('chat message', item.message, item.extra);
     });
 
-    socket.emit('useYoutube', usingYoutube);
-    socket.emit('useTiktok', usingTiktok);
+    socket.emit('useYoutube', state.usingYoutube);
+    socket.emit('useTiktok', state.usingTiktok);
 
-    if(usingYoutube){
-        socket.emit('youtubeId', ytId);
-        socket.emit('youtube connection', youtubeStatus);
+    if(state.usingYoutube){
+        socket.emit('youtubeId', state.ytId);
+        socket.emit('youtube connection', state.youtubeStatus);
     }
-    if(usingTiktok){
-        socket.emit('tiktokId', ttId);
-        socket.emit('tiktok connection', tiktokStatus);
-        socket.emit('tiktok viewers', tiktokViewers);
+    if(state.usingTiktok){
+        socket.emit('tiktokId', state.ttId);
+        socket.emit('tiktok connection', state.tiktokStatus);
+        socket.emit('tiktok viewers', state.tiktokViewers);
     }
 
     // kirim playlist untuk pertama
-    if(playlist.length > 0){
-        socket.emit('playlist', playlist);
+    if(state.playlist.length > 0){
+        socket.emit('playlist', state.playlist);
     }
 
     socket.on('chat message', (msg) => {
@@ -149,23 +62,23 @@ io.on('connection', (socket) => {
     });
 
     socket.on('nextSong', (val) => {
-        if(val && playlist.length > 0){
+        if(val && state.playlist.length > 0){
             // hapus lagu selesai dan pindahkan ke playedSongs
-            const finished = playlist.shift();
-            playedSongs.push(finished);
-            io.emit('playNext', playlist);
+            const finished = state.playlist.shift();
+            state.playedSongs.push(finished);
+            io.emit('playNext', state.playlist);
             // trigger overlay playlist
             io.emit('nextSongTrigger', true);
         }
     });
 
     socket.on('prevSong', (val) => {
-        if(val && playedSongs.length >= 1){
+        if(val && state.playedSongs.length >= 1){
             // pindah lagu played ke playlist
-            const lastPlayedSong = playedSongs.pop();
-            playlist.unshift(lastPlayedSong);
-            // isPlayingSong = true;
-            io.emit('playNext', playlist);
+            const lastPlayedSong = state.playedSongs.pop();
+            state.playlist.unshift(lastPlayedSong);
+            // state.isPlayingSong = true;
+            io.emit('playNext', state.playlist);
             // trigger overlay playlist
             io.emit('prevSongTrigger', true);
         }
@@ -187,8 +100,8 @@ io.on('connection', (socket) => {
 
     socket.on('deleteSong', (val) => {
         if(val){
-            const newPlaylist = playlist.filter((item) => item.songId !== val);
-            playlist = newPlaylist;
+            const newPlaylist = state.playlist.filter((item) => item.songId !== val);
+            state.playlist = newPlaylist;
             io.emit('songDeleted', val);
         }
     });
@@ -202,9 +115,9 @@ io.on('connection', (socket) => {
 
     socket.on('resetPlaylist', (val) => {
         if(val){
-            isPlayingSong = false;
-            playlist = [];
-            playedSongs = [];
+            state.isPlayingSong = false;
+            state.playlist = [];
+            state.playedSongs = [];
             io.emit('noSongTrigger', true);
         }
     });
@@ -222,8 +135,8 @@ io.on('connection', (socket) => {
     });
 
     socket.on('disableTiktok', (val) => {
-        tiktokStatus = 'offline';
-        emitTiktokConn(tiktokStatus);
+        state.tiktokStatus = 'offline';
+        emitTiktokConn(state.tiktokStatus);
         disableTiktok();
     });
 
@@ -232,69 +145,67 @@ io.on('connection', (socket) => {
     });
 
     socket.on('disableYoutube', (val) => {
-        youtubeStatus = 'offline';
-        emitYtConn(youtubeStatus);
+        state.youtubeStatus = 'offline';
+        emitYtConn(state.youtubeStatus);
         disableYoutube();
     });
 
-    io.emit('enableOverlaySound', useChatOverlaySound);
+    io.emit('enableOverlaySound', state.useChatOverlaySound);
     socket.on('overlayChatSound', (val) => {
-        useChatOverlaySound = val;
-        io.emit('enableOverlaySound', useChatOverlaySound);
+        state.useChatOverlaySound = val;
+        io.emit('enableOverlaySound', state.useChatOverlaySound);
     });
 
-    io.emit('enableSound', useChatSound);
+    io.emit('enableSound', state.useChatSound);
     socket.on('chatSound', (val) => {
-        useChatSound = val;
-        io.emit('enableSound', useChatSound);
+        state.useChatSound = val;
+        io.emit('enableSound', state.useChatSound);
     });
 
-    io.emit('enableMusicRequest', useMusicRequest);
+    io.emit('enableMusicRequest', state.useMusicRequest);
     socket.on('musicRequest', (val) => {
-        useMusicRequest = val;
-        io.emit('enableMusicRequest', useMusicRequest);
+        state.useMusicRequest = val;
+        io.emit('enableMusicRequest', state.useMusicRequest);
     });
 
     socket.on('resetChat', (val) => {
         if(val){
-            chatHistory = [];
+            state.chatHistory = [];
             io.emit('resetChatTrigger', true);
         }
     });
 });
 
-let lastSpek = 0;
-
 async function emitChat(platform, user, msg, extra = null) {
     const message = `[${platform}] | ${user} : ${msg}`;
     io.emit('chat message', message, extra);
 
-    chatHistory.push({message, extra});
+    state.chatHistory.push({message, extra});
 
     // hapus chat diatas 200
-    if(chatHistory.length >= 200){
-        chatHistory.shift();
+    if(state.chatHistory.length >= 200){
+        state.chatHistory.shift();
     }
 
     if (msg.toLowerCase().includes("spek!")) {
         const now = Date.now();
         // cooldown 15 detik supaya tidak di-spam
-        if (now - lastSpek > 15000) {
-            lastSpek = now;
+        if (now - state.lastSpek > 15000) {
+            state.lastSpek = now;
             io.emit('show spek');
         }
     }
 
     if (msg.toLowerCase().includes("music!")) {
-        if(useMusicRequest){
+        if(state.useMusicRequest){
             const rawTittle = msg;
             const judulLagu = rawTittle.replace(/^music!\s*/i, '');
             let videoData = await searchVideoId(judulLagu, emitChat);
             if(videoData){
-                playlist.push(videoData);
-                if(!isPlayingSong){
-                    io.emit('playlist', playlist);
-                    isPlayingSong = true;
+                state.playlist.push(videoData);
+                if(!state.isPlayingSong){
+                    io.emit('playlist', state.playlist);
+                    state.isPlayingSong = true;
                 }else{
                     io.emit('newSong', videoData);
                 }
@@ -307,41 +218,41 @@ async function emitChat(platform, user, msg, extra = null) {
 
 async function reconnectYoutube(id = null){
     if(id){
-        ytId = id;
+        state.ytId = id;
     }
     disableYoutube();
-    youtubeStatus = 'connecting';
-    emitYtConn(youtubeStatus);
-    youtubeHandler = await startYouTube(ytId, emitChat, emitYtQueue, emitYtConn);
-    usingYoutube = true;
+    state.youtubeStatus = 'connecting';
+    emitYtConn(state.youtubeStatus);
+    state.youtubeHandler = await startYouTube(state.ytId, emitChat, emitYtQueue, emitYtConn);
+    state.usingYoutube = true;
 }
 
 function reconnectTiktok(id = null){
     if(id){
-        ttId = id;
+        state.ttId = id;
     }
     disableTiktok();
-    tiktokStatus = 'connecting';
-    emitTiktokConn(tiktokStatus);
-    tiktokHandler = startTikTok(ttId, emitChat, emitTiktokQueue, emitTiktokConn, emitTiktokDiamond, emitTiktokViewers);
-    usingTiktok = true;
+    state.tiktokStatus = 'connecting';
+    emitTiktokConn(state.tiktokStatus);
+    state.tiktokHandler = startTikTok(state.ttId, emitChat, emitTiktokQueue, emitTiktokConn, emitTiktokDiamond, emitTiktokViewers);
+    state.usingTiktok = true;
 }
 
 function disableYoutube(){
-    if(youtubeHandler){
-        youtubeHandler.stop();
-        youtubeHandler = null;
-        usingYoutube = false;
-        youtubeStatus = null;
+    if(state.youtubeHandler){
+        state.youtubeHandler.stop();
+        state.youtubeHandler = null;
+        state.usingYoutube = false;
+        state.youtubeStatus = null;
     }
 }
 
 function disableTiktok(){
-    if (tiktokHandler) {
-        tiktokHandler.stop();
-        tiktokHandler = null;
-        usingTiktok = false;
-        tiktokStatus = null;
+    if (state.tiktokHandler) {
+        state.tiktokHandler.stop();
+        state.tiktokHandler = null;
+        state.usingTiktok = false;
+        state.tiktokStatus = null;
     }
 }
 
@@ -352,19 +263,19 @@ function emitTiktokQueue(queue){
     io.emit('tiktok queue', queue);
 }
 function emitYtConn(status){
-    youtubeStatus = status;
-    io.emit('youtube connection', youtubeStatus);
+    state.youtubeStatus = status;
+    io.emit('youtube connection', state.youtubeStatus);
 }
 function emitTiktokConn(status){
-    tiktokStatus = status;
-    io.emit('tiktok connection', tiktokStatus);
+    state.tiktokStatus = status;
+    io.emit('tiktok connection', state.tiktokStatus);
 }
 function emitTiktokDiamond(val){
-    tiktokDiamond += val;
-    io.emit('tiktok diamond', tiktokDiamond);
+    state.tiktokDiamond += val;
+    io.emit('tiktok diamond', state.tiktokDiamond);
 }
 function emitTiktokViewers(val){
-    tiktokViewers = val;
+    state.tiktokViewers = val;
     io.emit('tiktok viewers', val);
 }
 
