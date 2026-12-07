@@ -17,7 +17,7 @@ router.get('/musik', (req, res) => {
 });
 
 router.get('/playlist', (req, res) => {
-    res.sendFile(path.join(paths.views, 'overlay', 'playlist3.html'));
+    res.sendFile(path.join(paths.views, 'overlay', 'playlist.html'));
 });
 
 module.exports = router;

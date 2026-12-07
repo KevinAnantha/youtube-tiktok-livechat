@@ -3,431 +3,518 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>OBS Overlay - Playlist</title>
+    <title>Playlist Overlay</title>
+    <!--
+        OVERLAY PLAYLIST UNTUK OBS (Browser Source)
+        - Latar transparan, tanpa tombol apa pun (hanya tampilan).
+        - Sinkron dengan halaman utama lewat event socket:
+            playlist, playNext, newSong                  -> data lagu / seluruh playlist
+            prevSongTrigger, nextSongTrigger             -> arah animasi (prev / next)
+            stopSongTrigger                              -> penanda "dihentikan"
+            playSongTrigger                              -> lagu diputar lagi setelah stop
+            noSongTrigger                                -> tidak ada lagu, daftar dikosongkan
+        - Parameter URL (opsional):
+            ?max=6       jumlah lagu yang ditampilkan (default 6, sisanya jadi "+ N lagu lagi")
+            ?header=0    sembunyikan judul "Daftar Playlist" + jumlah lagu
+    -->
     <style>
         :root {
-            --bg: #e4e0d5;          /* abu batu hangat */
-            --card: #f3f0e8;        /* abu terang */
-            --ink: #2b302c;         /* arang kehijauan untuk teks & garis */
+            --card: #f3f0e8;
+            --bg: #e4e0d5;
+            --ink: #2b302c;
             --muted: #6e746d;
-            --playing: #d8ead2;     /* hijau lembut lagu aktif */
-            --danger: #ff746d;      /* aksen stop */
+            --off: #d6d2c6;
+            --playing: #d8ead2;
         }
 
-        * {
-            box-sizing: border-box;
-        }
+        * { box-sizing: border-box; }
 
         html, body {
             margin: 0;
-            padding: 0;
-            width: 100%;
-            height: 100%;
-            background: transparent !important; /* Wajib transparan untuk OBS */
+            background: transparent; /* OBS: transparan */
+            overflow: hidden;        /* tanpa scrollbar di Browser Source */
             font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
             color: var(--ink);
+        }
+
+        /* ruang ekstra kanan & bawah agar bayangan panel tidak terpotong */
+        body { padding: 12px 16px 16px 12px; }
+
+        .panel {
+            display: flex;
+            flex-direction: column;
             overflow: hidden;
-        }
-
-        .overlay-container {
-            width: 100%;
-            max-width: 420px;
-            max-height: 100vh;
-            padding: 12px;
-            display: flex;
-            flex-direction: column;
-        }
-
-        .playlist-card {
-            display: flex;
-            flex-direction: column;
-            max-height: calc(100vh - 24px);
-            padding: 14px 16px;
+            padding: 14px 14px 12px;
             background: var(--card);
             border: 2px solid var(--ink);
             border-radius: 16px;
             box-shadow: 4px 4px 0 var(--ink);
-            overflow: hidden;
         }
 
-        .playlist-title-bar {
+        /* ---------- header ---------- */
+        .panel-head {
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 8px;
-            margin-bottom: 10px;
-            padding-bottom: 10px;
-            border-bottom: 2px dashed var(--ink);
-            flex-shrink: 0;
+            margin-bottom: 12px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid var(--ink);
         }
 
-        .playlist-heading {
+        .panel-head h1 {
+            margin: 0;
             font-family: Georgia, "Times New Roman", serif;
-            font-size: 1rem;
-            font-weight: 700;
-            color: var(--ink);
+            font-size: 1.05rem;
         }
 
-        .playlist-badge {
+        .count {
             padding: 2px 10px;
-            font-size: 0.78rem;
+            font-size: 0.75rem;
             font-weight: 700;
-            color: var(--ink);
-            background: var(--bg);
+            background: var(--off);
             border: 2px solid var(--ink);
             border-radius: 999px;
-            transition: background 0.2s ease;
+            white-space: nowrap;
         }
 
-        .playlist-badge.is-stopped {
-            background: var(--danger);
-        }
+        body.no-header .panel-head { display: none; }
 
-        #playlistList {
-            list-style: none;
-            margin: 0;
-            padding: 2px 4px 4px 0;
-            flex: 1;
-            min-height: 0;
-            overflow-y: auto;
+        /* ---------- daftar lagu ---------- */
+        #list {
+            position: relative; /* acuan posisi ghost saat animasi keluar */
             display: flex;
             flex-direction: column;
             gap: 8px;
-            position: relative;
-            /* Sembunyikan scrollbar agar bersih di OBS */
-            scrollbar-width: none;
-            -ms-overflow-style: none;
+            margin: 0;
+            padding: 0;
+            list-style: none;
         }
 
-        #playlistList::-webkit-scrollbar {
-            display: none;
-        }
-
-        .playlist-item {
+        .item {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            padding: 9px 12px;
+            gap: 10px;
+            padding: 8px 10px;
             background: var(--bg);
             border: 2px solid var(--ink);
             border-radius: 10px;
             box-shadow: 2px 2px 0 var(--ink);
-            flex-shrink: 0;
             will-change: transform, opacity;
-            transition: background 0.25s ease;
         }
 
-        /* Penanda lagu paling atas (sedang diputar) */
-        .playlist-item.is-playing {
-            background: var(--playing);
-        }
+        .item.is-playing { background: var(--playing); }
+        .item.is-stopped { background: var(--off); }
 
-        .song-info {
-            min-width: 0;
-            flex: 1;
+        .info {
             display: flex;
-            flex-direction: column;
+            flex: 1;
             gap: 3px;
+            min-width: 0;
         }
 
-        .song-title {
-            font-size: 0.88rem;
+        .title {
+            font-size: 0.92rem;
             font-weight: 700;
-            color: var(--ink);
-            white-space: nowrap;
+            line-height: 1.25;
             overflow: hidden;
-            text-overflow: ellipsis;
+            overflow-wrap: anywhere;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
         }
 
-        .song-time {
-            font-size: 0.75rem;
+        .time {
+            font-size: 0.92rem;
             font-weight: 600;
             color: var(--muted);
+            padding-left: 0.5rem;
         }
 
-        .playlist-empty {
+        /* ---------- indikator lagu paling atas ---------- */
+        .state {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            width: 22px;
+            height: 22px;
+        }
+
+        .eq {
+            display: flex;
+            align-items: flex-end;
+            gap: 2px;
+            height: 16px;
+        }
+
+        .eq b {
+            width: 3px;
+            height: 100%;
+            background: var(--ink);
+            border-radius: 1px;
+            transform-origin: bottom;
+            animation: eq 0.9s ease-in-out infinite;
+        }
+        .eq b:nth-child(2) { animation-delay: -0.3s; }
+        .eq b:nth-child(3) { animation-delay: -0.6s; }
+
+        @keyframes eq {
+            0%, 100% { transform: scaleY(0.3); }
+            50%      { transform: scaleY(1); }
+        }
+
+        .stop-ic {
+            display: none;
+            width: 11px;
+            height: 11px;
+            background: var(--ink);
+            border-radius: 2px;
+        }
+
+        .item.is-stopped .eq { display: none; }
+        .item.is-stopped .stop-ic { display: block; }
+
+        /* ---------- kosong & sisa lagu ---------- */
+        .empty {
+            padding: 16px 8px;
             text-align: center;
-            font-size: 0.84rem;
-            font-weight: 600;
+            font-size: 0.85rem;
             color: var(--muted);
-            padding: 16px 10px;
             border: 2px dashed var(--muted);
             border-radius: 10px;
         }
 
-        /* ---------- Animasi Seamless Fade (Sinkron dengan Halaman Utama) ---------- */
-        @keyframes fadeSlideIn {
-            from {
-                opacity: 0;
-                transform: translateY(-8px) scale(0.98);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0) scale(1);
-            }
+        .more {
+            margin-top: auto;
+            padding-top: 10px;
+            text-align: center;
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: var(--muted);
+        }
+        .more[hidden] { display: none; }
+
+        /* ---------- animasi ---------- */
+        @keyframes enterTop {
+            from { opacity: 0; transform: translateY(-10px) scale(0.98); }
+            to   { opacity: 1; transform: none; }
         }
 
-        @keyframes fadeInBottom {
-            from {
-                opacity: 0;
-                transform: translateY(10px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
+        @keyframes enterBottom {
+            from { opacity: 0; transform: translateY(10px); }
+            to   { opacity: 1; transform: none; }
         }
 
-        .anim-enter-top {
-            animation: fadeSlideIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-        }
+        .enter-top    { animation: enterTop 0.35s cubic-bezier(0.22, 1, 0.36, 1) both; }
+        .enter-bottom { animation: enterBottom 0.3s cubic-bezier(0.22, 1, 0.36, 1) both; }
 
-        .anim-enter-bottom {
-            animation: fadeInBottom 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-        }
-
-        .playlist-ghost-exit {
-            pointer-events: none;
+        /* salinan lagu yang baru selesai: memudar ke atas lalu dibuang */
+        .ghost {
+            position: absolute;
+            left: 0;
+            right: 0;
+            margin: 0;
             z-index: 2;
+            pointer-events: none;
             transition: opacity 0.28s ease, transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .ghost.leaving {
             opacity: 0 !important;
             transform: translateY(-10px) scale(0.97) !important;
         }
     </style>
 </head>
 <body>
-    <div class="overlay-container">
-        <div class="playlist-card">
-            <div class="playlist-title-bar">
-                <span class="playlist-heading">Daftar Playlist</span>
-                <span id="playlistCount" class="playlist-badge">0 lagu</span>
-            </div>
-            <ul id="playlistList">
-                <li class="playlist-empty">Belum ada lagu di playlist</li>
-            </ul>
+    <div class="panel">
+        <div class="panel-head">
+            <h1>Playlist</h1>
+            <span class="count" id="count">0 songs</span>
         </div>
+        <ul id="list">
+            <li class="empty">No songs in the playlist yet</li>
+        </ul>
+        <div class="more" id="more" hidden></div>
     </div>
 
     <script src="/socket.io/socket.io.js"></script>
     <script>
-        const socket = io();
+        // ---------- pengaturan dari URL ----------
+        const params = new URLSearchParams(location.search);
+        const MAX_VISIBLE = Math.min(Math.max(parseInt(params.get('max'), 10) || 6, 1), 20);
+        if (params.get('header') === '0') document.body.classList.add('no-header');
 
-        let playlist = [];
-        let lastNavAction = null; // melacak 'next' atau 'prev' dari trigger server
-        let isStopped = false;
+        const listEl  = document.getElementById('list');
+        const countEl = document.getElementById('count');
+        const moreEl  = document.getElementById('more');
 
-        const playlistListEl = document.getElementById('playlistList');
-        const playlistCountEl = document.getElementById('playlistCount');
-
-        // ---------- Normalisasi data lagu dari server (identik dengan halaman utama) ----------
-        function normalizeSong(raw) {
-            if (typeof raw === 'string') {
-                try { raw = JSON.parse(raw); } catch (e) { raw = { title: raw }; }
-            }
-            if (Array.isArray(raw)) {
-                raw = { videoId: raw[0], title: raw[1], timestamp: raw[2] };
-            }
-            if (!raw || typeof raw !== 'object') {
-                raw = { title: raw == null ? '' : String(raw) };
-            }
-
-            const src = raw.song || raw.data || raw.metadata || raw;
-
-            const pick = (...keys) => {
-                for (const k of keys) {
-                    if (src[k] !== undefined && src[k] !== null && src[k] !== '') return String(src[k]);
-                }
-                return '';
-            };
-
-            return {
-                videoId:   pick('videoId', 'videoID', 'video_id', 'id'),
-                title:     pick('title', 'judul', 'name', 'songTitle').trim(),
-                timestamp: pick('timestamp', 'time', 'createdAt')
-            };
-        }
-
-        function normalizePlaylist(data) {
-            if (typeof data === 'string') {
-                try { data = JSON.parse(data); } catch (e) { return []; }
-            }
-            if (data && !Array.isArray(data)) {
-                data = data.playlist || data.songs || data.data || [data];
-            }
-            return Array.isArray(data) ? data.map(normalizeSong) : [];
-        }
+        let playlist = [];        // seluruh antrean; index 0 = lagu yang sedang diputar
+        let stopped = false;      // true setelah stopSongTrigger, hilang saat lagu diputar lagi
+        let pendingDir = null;    // arah dari prevSongTrigger / nextSongTrigger
+        let lastPlayNextAt = 0;
 
         function songKey(song) {
-            return `${song.videoId}_${song.title}_${song.timestamp}`;
+            return String(song.songId);
         }
 
-        function updateHeaderBadge() {
-            if (isStopped && playlist.length > 0) {
-                playlistCountEl.textContent = `Stopped • ${playlist.length} lagu`;
-                playlistCountEl.classList.add('is-stopped');
-            } else {
-                playlistCountEl.textContent = `${playlist.length} lagu`;
-                playlistCountEl.classList.remove('is-stopped');
-            }
-        }
-
-        // Membuat elemen <li> tanpa tombol close/delete
-        function createSongElement(song, index) {
+        // ---------- elemen lagu ----------
+        function createItem(song, idx, key) {
             const li = document.createElement('li');
-            const isPlaying = index === 0 && !isStopped;
-            li.className = 'playlist-item' + (isPlaying ? ' is-playing' : '');
-            li.dataset.key = songKey(song);
+            li.className = 'item' + (idx === 0 ? (stopped ? ' is-stopped' : ' is-playing') : '');
+            li.dataset.key = key;
 
             const info = document.createElement('div');
-            info.className = 'song-info';
+            info.className = 'info';
 
-            const titleEl = document.createElement('div');
-            titleEl.className = 'song-title';
-            const displayTitle = song.title || song.videoId || 'Tanpa Judul';
-            titleEl.textContent = displayTitle;
+            const title = document.createElement('div');
+            title.className = 'title';
+            const text = song.title || song.videoId || 'Tanpa Judul';
+            title.textContent = text;
+            title.title = text;
 
-            const timeEl = document.createElement('div');
-            timeEl.className = 'song-time';
-            timeEl.textContent = song.timestamp || '';
+            const time = document.createElement('div');
+            time.className = 'time';
+            time.textContent = song.timestamp || '';
 
-            info.appendChild(titleEl);
-            info.appendChild(timeEl);
+            info.appendChild(title);
+            info.appendChild(time);
             li.appendChild(info);
 
+            if (idx === 0) {
+                const state = document.createElement('span');
+                state.className = 'state';
+                state.innerHTML = '<span class="eq"><b></b><b></b><b></b></span><span class="stop-ic"></span>';
+                li.appendChild(state);
+            }
             return li;
         }
 
-        // Render playlist dengan FLIP & seamless fade (init | next | prev | append)
-        function renderPlaylist(mode = 'init') {
-            updateHeaderBadge();
+        function realItems() {
+            return Array.from(listEl.querySelectorAll('.item:not(.ghost)'));
+        }
 
-            if (playlist.length === 0) {
-                playlistListEl.innerHTML = '<li class="playlist-empty">Belum ada lagu di playlist</li>';
+        // Ganti tampilan lagu teratas antara "diputar" dan "dihentikan" tanpa render ulang
+        function applyPlayState() {
+            const first = realItems()[0];
+            if (!first) return;
+            first.classList.toggle('is-stopped', stopped);
+            first.classList.toggle('is-playing', !stopped);
+        }
+
+        // ---------- kunci tinggi kotak agar tetap stay ----------
+        const panelEl = document.querySelector('.panel');
+
+        function initFixedPanelHeight() {
+            const probe = createItem({ title: 'Sample', timestamp: '00:00' }, 1, 'probe');
+            probe.style.visibility = 'hidden';
+            listEl.appendChild(probe);
+            const itemHeight = probe.offsetHeight;
+            probe.remove();
+
+            const style = getComputedStyle(panelEl);
+            const padY = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+            const borderY = parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
+
+            const headEl = panelEl.querySelector('.panel-head');
+            const headHeight = headEl && headEl.offsetParent !== null
+                ? headEl.offsetHeight + parseFloat(getComputedStyle(headEl).marginBottom)
+                : 0;
+
+            const gap = 8; // sesuai gap: 8px pada #list
+            const listHeight = (itemHeight * MAX_VISIBLE) + (gap * (MAX_VISIBLE - 1));
+            const moreSpace = 28; // ruang tetap untuk teks "+ N lagu lagi"
+
+            panelEl.style.height = `${Math.ceil(padY + borderY + headHeight + listHeight + moreSpace)}px`;
+        }
+
+        initFixedPanelHeight();
+
+        // ---------- render ----------
+        // mode: init | next | prev | append | delete
+        function render(mode, ghostTargetEl = null) {
+            renderList(mode, ghostTargetEl);
+        }
+
+        function renderList(mode, ghostTargetEl = null) {
+            const shown = playlist.slice(0, MAX_VISIBLE);
+            const extra = playlist.length - shown.length;
+
+            countEl.textContent = `${playlist.length} lagu`;
+            moreEl.hidden = extra <= 0;
+            moreEl.textContent = `+ ${extra} lagu lagi`;
+
+            if (shown.length === 0) {
+                listEl.innerHTML = '<li class="empty">Belum ada lagu di playlist</li>';
                 return;
             }
 
-            // Mode tambah lagu baru di paling bawah
+            // Lagu baru di paling bawah: cukup tambah elemen kalau masih ada tempat
             if (mode === 'append') {
-                const emptyEl = playlistListEl.querySelector('.playlist-empty');
+                const emptyEl = listEl.querySelector('.empty');
                 if (emptyEl) emptyEl.remove();
 
-                const newIndex = playlist.length - 1;
-                const newEl = createSongElement(playlist[newIndex], newIndex);
-                newEl.classList.add('anim-enter-bottom');
-                playlistListEl.appendChild(newEl);
+                const existing = realItems().length;
+                for (let i = existing; i < shown.length; i++) {
+                    const el = createItem(shown[i], i, songKey(shown[i]));
+                    el.classList.add('enter-bottom');
+                    listEl.appendChild(el);
+                }
                 return;
             }
 
-            // 1. FIRST: Rekam posisi awal item yang sedang tampil
-            const listRect = playlistListEl.getBoundingClientRect();
-            const oldElements = Array.from(playlistListEl.querySelectorAll('.playlist-item'));
-            const firstPositions = new Map();
+            // FIRST: rekam posisi item yang sedang tampil
+            const listRect = listEl.getBoundingClientRect();
+            const oldEls = realItems();
+            const firstRects = new Map(oldEls.map(el => [el.dataset.key, el.getBoundingClientRect()]));
 
-            oldElements.forEach(el => {
-                firstPositions.set(el.dataset.key, el.getBoundingClientRect());
-            });
-
-            // Jika mode 'next', buat ghost item teratas untuk fade-out di tempat
-            let exitGhost = null;
-            if (mode === 'next' && oldElements.length > 0) {
-                const topEl = oldElements[0];
-                const topRect = topEl.getBoundingClientRect();
-                exitGhost = topEl.cloneNode(true);
-                exitGhost.style.position = 'absolute';
-                exitGhost.style.top = `${topRect.top - listRect.top + playlistListEl.scrollTop}px`;
-                exitGhost.style.left = '0';
-                exitGhost.style.right = '4px';
-                exitGhost.style.margin = '0';
+            // Next atau Delete: salin elemen yang keluar untuk animasi fade-out di tempat
+            let ghost = null;
+            const targetEl = mode === 'next' ? oldEls[0] : (mode === 'delete' ? ghostTargetEl : null);
+            if (targetEl) {
+                const targetRect = targetEl.getBoundingClientRect();
+                ghost = targetEl.cloneNode(true);
+                ghost.removeAttribute('data-key');
+                ghost.classList.add('ghost');
+                ghost.style.top = `${targetRect.top - listRect.top}px`;
             }
 
-            // 2. LAST: Render ulang DOM sesuai array terbaru
-            playlistListEl.innerHTML = '';
-            const newElements = [];
-
-            playlist.forEach((song, idx) => {
-                const el = createSongElement(song, idx);
-                playlistListEl.appendChild(el);
-                newElements.push(el);
+            // LAST: render ulang sesuai playlist terbaru
+            listEl.innerHTML = '';
+            const els = shown.map((song, i) => {
+                const el = createItem(song, i, songKey(song));
+                listEl.appendChild(el);
+                return el;
             });
 
-            if (exitGhost) {
-                playlistListEl.appendChild(exitGhost);
-                requestAnimationFrame(() => {
-                    exitGhost.classList.add('playlist-ghost-exit');
-                    setTimeout(() => exitGhost.remove(), 330);
-                });
+            if (ghost) {
+                listEl.appendChild(ghost);
+                void ghost.offsetWidth; // paksa reflow supaya transisi jalan
+                ghost.classList.add('leaving');
+                setTimeout(() => ghost.remove(), 340);
             }
 
-            // 3. INVERT & PLAY: Geser item lama ke posisi baru, fade-in item baru di atas saat prev
-            newElements.forEach((el, idx) => {
-                const oldRect = firstPositions.get(el.dataset.key);
+            // INVERT & PLAY
+            els.forEach((el, i) => {
+                const oldRect = firstRects.get(el.dataset.key);
                 if (oldRect) {
-                    const newRect = el.getBoundingClientRect();
-                    const deltaY = oldRect.top - newRect.top;
+                    const deltaY = oldRect.top - el.getBoundingClientRect().top;
                     if (deltaY !== 0) {
-                        el.style.transform = `translateY(${deltaY}px)`;
                         el.style.transition = 'none';
-                        requestAnimationFrame(() => {
-                            el.style.transition = 'transform 0.35s cubic-bezier(0.22, 1, 0.36, 1)';
-                            el.style.transform = '';
-                        });
+                        el.style.transform = `translateY(${deltaY}px)`;
+                        void el.offsetWidth;
+                        el.style.transition = 'transform 0.35s cubic-bezier(0.22, 1, 0.36, 1)';
+                        el.style.transform = '';
                     }
-                } else if (mode === 'prev' && idx === 0) {
-                    el.classList.add('anim-enter-top');
+                } else if (mode === 'prev' && i === 0) {
+                    el.classList.add('enter-top');
+                } else {
+                    el.classList.add('enter-bottom');
+                    if (mode === 'init') el.style.animationDelay = `${i * 60}ms`;
                 }
             });
         }
 
-        // ---------- Socket.IO Listeners ----------
+        function applyDeleteSong(songId) {
+            const index = playlist.findIndex(item => item.songId === songId);
+            if (index === -1) return;
 
-        // 1. Trigger arah dari tombol halaman utama
-        socket.on('prevSongTrigger', function (val) {
-            if (val) lastNavAction = 'prev';
-        });
+            const targetEl = listEl.querySelector(`.item:not(.ghost)[data-key="${songKey({ songId })}"]`);
+            playlist = playlist.filter(item => item.songId !== songId);
 
-        socket.on('nextSongTrigger', function (val) {
-            if (val) lastNavAction = 'next';
-        });
-
-        socket.on('stopSongTrigger', function (val) {
-            if (val) {
-                isStopped = true;
-                const playingItem = playlistListEl.querySelector('.playlist-item.is-playing');
-                if (playingItem) playingItem.classList.remove('is-playing');
-                updateHeaderBadge();
+            if (index === 0) {
+                stopped = false;
             }
-        });
 
-        // 2. Load / sinkronisasi awal playlist
-        socket.on('playlist', function (data) {
-            isStopped = false;
-            playlist = normalizePlaylist(data);
-            renderPlaylist('init');
-        });
+            render('delete', targetEl);
+        }
 
-        // 3. Lagu baru ditambahkan ke bawah list
-        socket.on('newSong', function (data) {
-            if (playlist.length === 0) isStopped = false;
-            playlist.push(normalizeSong(data));
-            renderPlaylist('append');
-        });
+        // ---------- arah dari trigger ----------
+        function setDirection(dir) {
+            // trigger yang datang sesudah playNext diabaikan (arah sudah terdeteksi otomatis)
+            if (Date.now() - lastPlayNextAt < 300) return;
+            pendingDir = { dir, at: Date.now() };
+        }
 
-        // 4. Update keseluruhan playlist saat Next atau Prev
-        socket.on('playNext', function (data) {
-            const val = normalizePlaylist(data);
-            isStopped = false;
+        function takeDirection() {
+            const p = pendingDir;
+            pendingDir = null;
+            return p && Date.now() - p.at < 1500 ? p.dir : null;
+        }
 
-            let direction = lastNavAction || 'next';
-            if (!lastNavAction && playlist.length > 0 && val.length > 1) {
-                if (songKey(playlist[0]) === songKey(val[1])) {
-                    direction = 'prev';
+        // ---------- socket ----------
+        if (typeof io === 'undefined') {
+            console.error('socket.io tidak termuat. Pastikan halaman ini dibuka dari server yang sama.');
+        } else {
+            const socket = io();
+
+            // Seluruh playlist (saat load awal): lagu pertama mulai diputar
+            socket.on('playlist', function (data) {
+                const next = Array.isArray(data) ? data : [];
+                const same = next.length > 0 &&
+                    next.map(songKey).join('|') === playlist.map(songKey).join('|');
+
+                playlist = next;
+                stopped = false;
+
+                if (same) {            // data sama (mis. reconnect): tidak perlu animasi ulang
+                    applyPlayState();
+                    return;
                 }
-            }
-            lastNavAction = null;
+                render('init');
+            });
 
-            playlist = val;
-            renderPlaylist(direction);
-        });
+            // Lagu baru -> masuk paling bawah
+            socket.on('newSong', function (data) {
+                playlist.push(data);
+                render('append');
+            });
+
+            // Seluruh playlist setelah next / prev
+            socket.on('playNext', function (data) {
+                const next = Array.isArray(data) ? data : [];
+
+                let dir = takeDirection();
+                if (!dir) {
+                    const isPrev = playlist.length > 0 && next.length > 1 &&
+                        songKey(playlist[0]) === songKey(next[1]);
+                    dir = isPrev ? 'prev' : 'next';
+                }
+
+                lastPlayNextAt = Date.now();
+                playlist = next;
+                stopped = false;
+                render(dir);
+            });
+
+            socket.on('prevSongTrigger', function () { setDirection('prev'); });
+            socket.on('nextSongTrigger', function () { setDirection('next'); });
+
+            socket.on('stopSongTrigger', function () {
+                stopped = true;
+                applyPlayState();
+            });
+
+            // Musik yang tadi di-stop mulai diputar lagi
+            socket.on('playSongTrigger', function () {
+                stopped = false;
+                applyPlayState();
+            });
+
+            // Tidak ada lagu lagi -> kosongkan daftar
+            socket.on('noSongTrigger', function () {
+                playlist = [];
+                stopped = false;
+                pendingDir = null;
+                render('init');
+            });
+
+            // Hapus lagu tersinkronisasi dari server
+            socket.on('songDeleted', function (songId) {
+                applyDeleteSong(songId);
+            });
+        }
     </script>
 </body>
 </html>
