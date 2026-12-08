@@ -11,5 +11,8 @@
   },
   "scripts": {
     "start": "node --max-http-header-size=65536 ./src/index.js"
+  },
+  "patchedDependencies": {
+    "youtube-chat@2.2.0": "patches/youtube-chat@2.2.0.patch"
   }
 }

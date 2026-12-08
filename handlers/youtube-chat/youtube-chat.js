@@ -45,18 +45,22 @@ async function startYouTube(liveId, emitChat, emitYtQueue, emitYtConn){
     // Emit at receive chat.
     // chat: ChatItem
     liveChat.on("chat", (chatItem) => {
+        let comment = null;
         const username = chatItem.author.name;
+        const fullText = chatItem.message
+            .map((m) => m.text || m.emojiText || "")
+            .join(" ")
+            .trim();
 
-        // 2. Mengambil isi komentar (menggabungkan teks dan emoji)
-        const comment = chatItem.message
-        .map((item) => {
-            if ("text" in item) {
-            return item.text; // Ambil teks biasa
-            }
-            // Jika item adalah EmojiItem, ambil teks alt/shortcut-nya (jika ada)
-            return item.emojiText || item.alt || "";
-        })
-        .join("");
+        if (chatItem.superchat?.sticker) {
+            comment = `[SUPER STICKER ${chatItem.superchat.amount}] : ${fullText}`;
+        } else if (chatItem.superchat) {
+            comment = `[SUPER CHAT ${chatItem.superchat.amount}] : ${fullText}`;
+        } else if (chatItem.isMembership) {
+            comment = `[MEMBER] : ${fullText}`;
+        } else {
+            comment = fullText;
+        }
         // masukin ke queue
         messageQueue.push({ username, comment });
         processQueue();
