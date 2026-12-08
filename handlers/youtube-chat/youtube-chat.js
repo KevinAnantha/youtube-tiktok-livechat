@@ -46,7 +46,7 @@ async function startYouTube(liveId, emitChat, emitYtQueue, emitYtConn){
     // chat: ChatItem
     liveChat.on("chat", (chatItem) => {
         let comment = null;
-        const username = chatItem.author.name;
+        let username = chatItem.author.name;
         const fullText = chatItem.message
             .map((m) => m.text || m.emojiText || "")
             .join(" ")
@@ -57,7 +57,8 @@ async function startYouTube(liveId, emitChat, emitYtQueue, emitYtConn){
         } else if (chatItem.superchat) {
             comment = `[SUPER CHAT ${chatItem.superchat.amount}] : ${fullText}`;
         } else if (chatItem.isMembership) {
-            comment = `[MEMBER] : ${fullText}`;
+            username = chatItem.author.name + ' 🜲';
+            comment = fullText;
         } else {
             comment = fullText;
         }

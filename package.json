@@ -1,6 +1,8 @@
 {
   "name": "youtube-tiktok-livechat",
   "version": "0.1.0",
+  "main": "src/index.js",
+  "bin": "app.bundle.js",
   "dependencies": {
     "express": "^5.3.0",
     "socket.io": "^4.8.4",
@@ -9,10 +11,28 @@
     "youtube-chat-next": "^3.1.0",
     "yt-search": "^2.13.1"
   },
+  "devDependencies": {
+    "@yao-pkg/pkg": "^6.26.3",
+    "esbuild": "^0.25.12"
+  },
   "scripts": {
-    "start": "node --max-http-header-size=65536 ./src/index.js"
+    "start": "node --max-http-header-size=65536 ./src/index.js",
+    "bundle": "esbuild src/index.js --bundle --platform=node --target=node22 --external:express --external:socket.io --outfile=app.bundle.js",
+    "build": "npm run bundle && pkg . --targets node22-win-x64 --no-bytecode --public-packages \"*\" --public --options max-http-header-size=65536 --output dist/youtube-tiktok-livechat.exe"
   },
   "patchedDependencies": {
     "youtube-chat@2.2.0": "patches/youtube-chat@2.2.0.patch"
+  },
+  "pkg": {
+    "assets": [
+      "public/**/*",
+      "views/**/*",
+      "node_modules/socket.io/client-dist/**/*",
+      "node_modules/socket.io-client/dist/**/*"
+    ]
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "esbuild@0.25.12": true
   }
 }
