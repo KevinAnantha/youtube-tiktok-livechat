@@ -7,6 +7,7 @@ const io = new Server(server);
 const path = require('path');
 const state = require("./state");
 const paths = require('../paths');
+const { version } = require('../package.json');
 
 const { startTikTok } = require('../handlers/tiktok-live-connector/tiktok-live-connector');
 const { startYouTube } = require('../handlers/youtube-chat/youtube-chat');
@@ -306,7 +307,7 @@ function showBanner(port, isError = false) {
           ];
 
     const lines = [
-        `${bold}${yellow}▶ youtube-tiktok-livechat${reset}`,
+        `${bold}${yellow}▶ youtube-tiktok-livechat v${version}${reset}`,
         `${dim}Real-time YouTube & TikTok live chat monitor,${reset}`,
         `${dim}OBS overlay, and music request queue${reset}`,
         '---DIVIDER---',

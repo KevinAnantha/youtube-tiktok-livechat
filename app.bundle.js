@@ -85,6 +85,50 @@ var require_paths = __commonJS({
   }
 });
 
+// package.json
+var require_package = __commonJS({
+  "package.json"(exports2, module2) {
+    module2.exports = {
+      name: "youtube-tiktok-livechat",
+      version: "0.1.1",
+      main: "src/index.js",
+      bin: "app.bundle.js",
+      dependencies: {
+        express: "^5.3.0",
+        "socket.io": "^4.8.4",
+        "tiktok-live-connector": "^2.5.0",
+        "youtube-chat": "^2.2.0",
+        "youtube-chat-next": "^3.1.0",
+        "yt-search": "^2.13.1"
+      },
+      devDependencies: {
+        "@yao-pkg/pkg": "^6.26.3",
+        esbuild: "^0.25.12"
+      },
+      scripts: {
+        start: "node --max-http-header-size=65536 ./src/index.js",
+        bundle: "esbuild src/index.js --bundle --platform=node --target=node22 --external:express --external:socket.io --outfile=app.bundle.js",
+        build: 'npm run bundle && pkg . --targets node22-win-x64 --no-bytecode --public-packages "*" --public --options max-http-header-size=65536 --output dist/youtube-tiktok-livechat.exe'
+      },
+      patchedDependencies: {
+        "youtube-chat@2.2.0": "patches/youtube-chat@2.2.0.patch"
+      },
+      pkg: {
+        assets: [
+          "public/**/*",
+          "views/**/*",
+          "node_modules/socket.io/client-dist/**/*",
+          "node_modules/socket.io-client/dist/**/*"
+        ]
+      },
+      allowScripts: {
+        "esbuild@0.28.2": true,
+        "esbuild@0.25.12": true
+      }
+    };
+  }
+});
+
 // node_modules/tiktok-live-connector/dist/chunk-ZRW5x4aP.js
 var init_chunk_ZRW5x4aP = __esm({
   "node_modules/tiktok-live-connector/dist/chunk-ZRW5x4aP.js"() {
@@ -46752,7 +46796,7 @@ var require_websocket_server = __commonJS({
         socket.on("error", socketOnError);
         const key = req.headers["sec-websocket-key"];
         const upgrade = req.headers.upgrade;
-        const version = req.headers["sec-websocket-version"];
+        const version2 = req.headers["sec-websocket-version"];
         if (req.method !== "GET") {
           const message = "Invalid HTTP method";
           abortHandshakeOrEmitwsClientError(this, req, socket, 405, message);
@@ -46768,7 +46812,7 @@ var require_websocket_server = __commonJS({
           abortHandshakeOrEmitwsClientError(this, req, socket, 400, message);
           return;
         }
-        if (version !== "13" && version !== "8") {
+        if (version2 !== "13" && version2 !== "8") {
           const message = "Missing or invalid Sec-WebSocket-Version header";
           abortHandshakeOrEmitwsClientError(this, req, socket, 400, message, {
             "Sec-WebSocket-Version": "13, 8"
@@ -46812,7 +46856,7 @@ var require_websocket_server = __commonJS({
         }
         if (this.options.verifyClient) {
           const info = {
-            origin: req.headers[`${version === "8" ? "sec-websocket-origin" : "origin"}`],
+            origin: req.headers[`${version2 === "8" ? "sec-websocket-origin" : "origin"}`],
             secure: !!(req.socket.authorized || req.socket.encrypted),
             req
           };
@@ -76824,23 +76868,23 @@ var init_validator = __esm({
       };
     });
     deprecatedWarnings = {};
-    validators.transitional = function transitional(validator, version, message) {
+    validators.transitional = function transitional(validator, version2, message) {
       function formatMessage(opt, desc) {
         return "[Axios v" + VERSION + "] Transitional option '" + opt + "'" + desc + (message ? ". " + message : "");
       }
       return (value, opt, opts) => {
         if (validator === false) {
           throw new AxiosError_default(
-            formatMessage(opt, " has been removed" + (version ? " in " + version : "")),
+            formatMessage(opt, " has been removed" + (version2 ? " in " + version2 : "")),
             AxiosError_default.ERR_DEPRECATED
           );
         }
-        if (version && !deprecatedWarnings[opt]) {
+        if (version2 && !deprecatedWarnings[opt]) {
           deprecatedWarnings[opt] = true;
           console.warn(
             formatMessage(
               opt,
-              " has been deprecated since v" + version + " and will be removed in the near future"
+              " has been deprecated since v" + version2 + " and will be removed in the near future"
             )
           );
         }
@@ -90058,17 +90102,17 @@ var require_axios = __commonJS({
       };
     });
     var deprecatedWarnings2 = {};
-    validators$1.transitional = function transitional2(validator2, version, message) {
+    validators$1.transitional = function transitional2(validator2, version2, message) {
       function formatMessage(opt, desc) {
         return "[Axios v" + VERSION4 + "] Transitional option '" + opt + "'" + desc + (message ? ". " + message : "");
       }
       return (value, opt, opts) => {
         if (validator2 === false) {
-          throw new AxiosError3(formatMessage(opt, " has been removed" + (version ? " in " + version : "")), AxiosError3.ERR_DEPRECATED);
+          throw new AxiosError3(formatMessage(opt, " has been removed" + (version2 ? " in " + version2 : "")), AxiosError3.ERR_DEPRECATED);
         }
-        if (version && !deprecatedWarnings2[opt]) {
+        if (version2 && !deprecatedWarnings2[opt]) {
           deprecatedWarnings2[opt] = true;
-          console.warn(formatMessage(opt, " has been deprecated since v" + version + " and will be removed in the near future"));
+          console.warn(formatMessage(opt, " has been deprecated since v" + version2 + " and will be removed in the near future"));
         }
         return validator2 ? validator2(value, opt, opts) : true;
       };
@@ -92281,6 +92325,7 @@ var io = new Server(server);
 var path = require("path");
 var state = require_state();
 var paths = require_paths();
+var { version } = require_package();
 var { startTikTok } = require_tiktok_live_connector();
 var { startYouTube } = require_youtube_chat();
 var { searchVideoId } = require_video_search();
@@ -92521,7 +92566,7 @@ function showBanner(port2, isError2 = false) {
     `${bold}Network${reset}  : ${cyan}\x1B[4mhttp://${localIP}:${port2}${reset}`
   ];
   const lines = [
-    `${bold}${yellow}\u25B6 youtube-tiktok-livechat${reset}`,
+    `${bold}${yellow}\u25B6 youtube-tiktok-livechat v${version}${reset}`,
     `${dim}Real-time YouTube & TikTok live chat monitor,${reset}`,
     `${dim}OBS overlay, and music request queue${reset}`,
     "---DIVIDER---",
