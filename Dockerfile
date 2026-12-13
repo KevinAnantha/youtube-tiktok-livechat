@@ -9,5 +9,5 @@ COPY . .
  
 EXPOSE 3003
  
-CMD ["node", "--max-http-header-size=65536", "index.js"]
+CMD ["node", "--max-http-header-size=65536", "src/index.js"]
  
