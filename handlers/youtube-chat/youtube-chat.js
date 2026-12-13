@@ -57,7 +57,7 @@ async function startYouTube(liveId, emitChat, emitYtQueue, emitYtConn){
         } else if (chatItem.superchat) {
             comment = `[SUPER CHAT ${chatItem.superchat.amount}] : ${fullText}`;
         } else if (chatItem.isMembership) {
-            username = chatItem.author.name + ' 🜲';
+            username = chatItem.author.name + ' 💎';
             comment = fullText;
         } else {
             comment = fullText;
